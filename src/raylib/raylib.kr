@@ -1,0 +1,970 @@
+import "std/c"
+
+extern "C" from "raylib_shim.h" {
+    struct krl_image
+    struct krl_texture
+    struct krl_render_texture
+    struct krl_model
+    struct krl_shader
+
+    struct krl_vec2 { x: f32, y: f32 }
+    struct krl_vec3 { x: f32, y: f32, z: f32 }
+    struct krl_rect { x: f32, y: f32, width: f32, height: f32 }
+    struct krl_color { r: u8, g: u8, b: u8, a: u8 }
+    struct krl_bbox { min: krl_vec3, max: krl_vec3 }
+    struct krl_ray_hit { hit: bool, distance: f32, point: krl_vec3, normal: krl_vec3 }
+
+    fn krl_version() -> *u8
+    fn krl_set_log_level(level: i32)
+    fn krl_set_config_flags(flags: u32)
+    fn krl_init_window(width: i32, height: i32, title: *u8)
+    fn krl_close_window()
+    fn krl_window_should_close() -> bool
+    fn krl_is_window_ready() -> bool
+    fn krl_screen_width() -> i32
+    fn krl_screen_height() -> i32
+    fn krl_set_window_title(title: *u8)
+    fn krl_set_window_size(w: i32, h: i32)
+    fn krl_set_target_fps(fps: i32)
+    fn krl_get_fps() -> i32
+    fn krl_get_frame_time() -> f32
+    fn krl_get_time() -> f64
+    fn krl_take_screenshot(path: *u8)
+
+    fn krl_begin_drawing()
+    fn krl_end_drawing()
+    fn krl_clear_background(c: krl_color)
+    fn krl_begin_mode_2d(offset: krl_vec2, target: krl_vec2, rotation: f32, zoom: f32)
+    fn krl_end_mode_2d()
+    fn krl_begin_mode_3d(pos: krl_vec3, target: krl_vec3, up: krl_vec3, fovy: f32, projection: i32)
+    fn krl_end_mode_3d()
+    fn krl_begin_texture_mode(rt: *mut krl_render_texture)
+    fn krl_end_texture_mode()
+    fn krl_begin_shader_mode(sh: *mut krl_shader)
+    fn krl_end_shader_mode()
+
+    fn krl_draw_rect(x: f32, y: f32, w: f32, h: f32, c: krl_color)
+    fn krl_draw_rect_lines(x: f32, y: f32, w: f32, h: f32, thick: f32, c: krl_color)
+    fn krl_draw_rect_rounded(
+        x: f32,
+        y: f32,
+        w: f32,
+        h: f32,
+        roundness: f32,
+        segments: i32,
+        c: krl_color,
+    )
+    fn krl_draw_circle(cx: f32, cy: f32, radius: f32, c: krl_color)
+    fn krl_draw_circle_lines(cx: f32, cy: f32, radius: f32, c: krl_color)
+    fn krl_draw_line(x1: f32, y1: f32, x2: f32, y2: f32, thick: f32, c: krl_color)
+    fn krl_draw_triangle(v1: krl_vec2, v2: krl_vec2, v3: krl_vec2, c: krl_color)
+    fn krl_draw_poly(center: krl_vec2, sides: i32, radius: f32, rotation: f32, c: krl_color)
+    fn krl_draw_text(text: *u8, x: i32, y: i32, font_size: i32, c: krl_color)
+    fn krl_measure_text(text: *u8, font_size: i32) -> i32
+    fn krl_draw_fps(x: i32, y: i32)
+
+    fn krl_draw_grid(slices: i32, spacing: f32)
+    fn krl_draw_cube(pos: krl_vec3, w: f32, h: f32, l: f32, c: krl_color)
+    fn krl_draw_cube_wires(pos: krl_vec3, w: f32, h: f32, l: f32, c: krl_color)
+    fn krl_draw_sphere(center: krl_vec3, radius: f32, c: krl_color)
+    fn krl_draw_sphere_wires(center: krl_vec3, radius: f32, rings: i32, slices: i32, c: krl_color)
+    fn krl_draw_cylinder(
+        pos: krl_vec3,
+        r_top: f32,
+        r_bot: f32,
+        height: f32,
+        slices: i32,
+        c: krl_color,
+    )
+    fn krl_draw_cylinder_wires(
+        pos: krl_vec3,
+        r_top: f32,
+        r_bot: f32,
+        height: f32,
+        slices: i32,
+        c: krl_color,
+    )
+    fn krl_draw_plane(center: krl_vec3, size: krl_vec2, c: krl_color)
+    fn krl_draw_line_3d(start: krl_vec3, end: krl_vec3, c: krl_color)
+    fn krl_draw_point_3d(pos: krl_vec3, c: krl_color)
+    fn krl_draw_bounding_box(box: krl_bbox, c: krl_color)
+
+    fn krl_is_key_down(key: i32) -> bool
+    fn krl_is_key_pressed(key: i32) -> bool
+    fn krl_is_key_released(key: i32) -> bool
+    fn krl_is_mouse_down(btn: i32) -> bool
+    fn krl_is_mouse_pressed(btn: i32) -> bool
+    fn krl_mouse_position() -> krl_vec2
+    fn krl_mouse_delta() -> krl_vec2
+    fn krl_mouse_wheel() -> f32
+    fn krl_is_gamepad_available(gamepad: i32) -> bool
+
+    fn krl_check_recs(a: krl_rect, b: krl_rect) -> bool
+    fn krl_check_circles(c1: krl_vec2, r1: f32, c2: krl_vec2, r2: f32) -> bool
+    fn krl_check_circle_rec(center: krl_vec2, radius: f32, rec: krl_rect) -> bool
+    fn krl_check_point_rec(pt: krl_vec2, rec: krl_rect) -> bool
+    fn krl_check_point_circle(pt: krl_vec2, center: krl_vec2, radius: f32) -> bool
+    fn krl_check_spheres(c1: krl_vec3, r1: f32, c2: krl_vec3, r2: f32) -> bool
+    fn krl_check_boxes(b1: krl_bbox, b2: krl_bbox) -> bool
+    fn krl_check_box_sphere(box: krl_bbox, center: krl_vec3, radius: f32) -> bool
+    fn krl_ray_sphere(origin: krl_vec3, dir: krl_vec3, center: krl_vec3, radius: f32) -> krl_ray_hit
+    fn krl_ray_box(origin: krl_vec3, dir: krl_vec3, box: krl_bbox) -> krl_ray_hit
+
+    fn krl_img_gen_color(w: i32, h: i32, c: krl_color) -> *mut krl_image?
+    fn krl_img_gen_gradient_v(w: i32, h: i32, top: krl_color, bottom: krl_color) -> *mut krl_image?
+    fn krl_img_gen_checked(
+        w: i32,
+        h: i32,
+        cx: i32,
+        cy: i32,
+        c1: krl_color,
+        c2: krl_color,
+    ) -> *mut krl_image?
+    fn krl_img_load(path: *u8) -> *mut krl_image?
+    fn krl_img_unload(img: *mut krl_image)
+    fn krl_img_width(img: *mut krl_image) -> i32
+    fn krl_img_height(img: *mut krl_image) -> i32
+    fn krl_img_export(img: *mut krl_image, path: *u8) -> bool
+    fn krl_img_resize(img: *mut krl_image, w: i32, h: i32)
+    fn krl_img_crop(img: *mut krl_image, r: krl_rect)
+    fn krl_img_flip_v(img: *mut krl_image)
+    fn krl_img_flip_h(img: *mut krl_image)
+    fn krl_img_draw_rect(img: *mut krl_image, x: i32, y: i32, w: i32, h: i32, c: krl_color)
+    fn krl_img_draw_circle(img: *mut krl_image, cx: i32, cy: i32, r: i32, c: krl_color)
+    fn krl_img_to_rgba(img: *mut krl_image, out_len: *mut usize) -> *mut u8?
+    fn krl_free_bytes(ptr: *mut u8?)
+
+    fn krl_tex_from_image(img: *mut krl_image) -> *mut krl_texture?
+    fn krl_tex_load(path: *u8) -> *mut krl_texture?
+    fn krl_tex_unload(tex: *mut krl_texture)
+    fn krl_tex_width(tex: *mut krl_texture) -> i32
+    fn krl_tex_height(tex: *mut krl_texture) -> i32
+    fn krl_tex_draw(tex: *mut krl_texture, x: i32, y: i32, tint: krl_color)
+    fn krl_tex_draw_pro(
+        tex: *mut krl_texture,
+        src: krl_rect,
+        dst: krl_rect,
+        origin: krl_vec2,
+        rotation: f32,
+        tint: krl_color,
+    )
+
+    fn krl_rt_load(w: i32, h: i32) -> *mut krl_render_texture?
+    fn krl_rt_unload(rt: *mut krl_render_texture)
+    fn krl_rt_width(rt: *mut krl_render_texture) -> i32
+    fn krl_rt_height(rt: *mut krl_render_texture) -> i32
+    fn krl_rt_read_image(rt: *mut krl_render_texture) -> *mut krl_image?
+
+    fn krl_model_cube(w: f32, h: f32, l: f32) -> *mut krl_model?
+    fn krl_model_sphere(radius: f32, rings: i32, slices: i32) -> *mut krl_model?
+    fn krl_model_cylinder(radius: f32, height: f32, slices: i32) -> *mut krl_model?
+    fn krl_model_plane(w: f32, l: f32) -> *mut krl_model?
+    fn krl_model_torus(radius: f32, size: f32, rad_seg: i32, sides: i32) -> *mut krl_model?
+    fn krl_model_load(path: *u8) -> *mut krl_model?
+    fn krl_model_unload(m: *mut krl_model)
+    fn krl_model_bbox(m: *mut krl_model) -> krl_bbox
+    fn krl_model_mesh_count(m: *mut krl_model) -> i32
+    fn krl_model_draw(m: *mut krl_model, pos: krl_vec3, scale: f32, tint: krl_color)
+    fn krl_model_draw_wires(m: *mut krl_model, pos: krl_vec3, scale: f32, tint: krl_color)
+    fn krl_model_draw_ex(
+        m: *mut krl_model,
+        pos: krl_vec3,
+        axis: krl_vec3,
+        angle: f32,
+        scale: krl_vec3,
+        tint: krl_color,
+    )
+
+    fn krl_shader_from_memory(vs_code: *u8, fs_code: *u8) -> *mut krl_shader?
+    fn krl_shader_load(vs_path: *u8, fs_path: *u8) -> *mut krl_shader?
+    fn krl_shader_unload(sh: *mut krl_shader)
+    fn krl_shader_is_valid(sh: *mut krl_shader) -> bool
+    fn krl_shader_loc(sh: *mut krl_shader, name: *u8) -> i32
+    fn krl_shader_set_float(sh: *mut krl_shader, loc: i32, val: f32)
+    fn krl_shader_set_int(sh: *mut krl_shader, loc: i32, val: i32)
+    fn krl_shader_set_vec2(sh: *mut krl_shader, loc: i32, val: krl_vec2)
+    fn krl_shader_set_vec3(sh: *mut krl_shader, loc: i32, val: krl_vec3)
+}
+
+fn c_v2(v: &Vec2) -> krl_vec2 { return krl_vec2(x: v.x, y: v.y) }
+
+fn from_cv2(v: krl_vec2) -> Vec2 { return Vec2(x: v.x, y: v.y) }
+
+fn c_v3(v: &Vec3) -> krl_vec3 { return krl_vec3(x: v.x, y: v.y, z: v.z) }
+
+fn from_cv3(v: krl_vec3) -> Vec3 { return Vec3(x: v.x, y: v.y, z: v.z) }
+
+fn c_rect(r: &Rect) -> krl_rect {
+    return krl_rect(x: r.x, y: r.y, width: r.width, height: r.height)
+}
+
+fn c_col(c: &Color) -> krl_color { return krl_color(r: c.r, g: c.g, b: c.b, a: c.a) }
+
+fn c_bbox(b: &BoundingBox) -> krl_bbox { return krl_bbox(min: c_v3(&b.min), max: c_v3(&b.max)) }
+
+fn from_cbbox(b: krl_bbox) -> BoundingBox {
+    return BoundingBox(min: from_cv3(b.min), max: from_cv3(b.max))
+}
+
+/// Active raylib window handle. Automatically calls `CloseWindow()` when dropped.
+///
+/// ```kraken
+/// import "raylib"
+///
+/// fn run_game() fails str {
+///     let mut win = try raylib.window(800, 600, "Kraken 3D")
+///     let cam = raylib.Camera3D.perspective(
+///         raylib.Vec3.new(5.0f32, 4.0f32, 5.0f32),
+///         raylib.Vec3.zero(),
+///         45.0f32,
+///     )
+///     while !win.should_close() {
+///         win.draw(|g| {
+///             g.clear(raylib.dark_teal())
+///             g.mode_3d(&cam, |g3| {
+///                 g3.grid(10, 1.0f32)
+///                 g3.cube(raylib.Vec3.zero(), 2.0f32, 2.0f32, 2.0f32, raylib.coral())
+///             })
+///         })
+///     }
+/// }
+/// ```
+pub struct Window {
+    open: bool
+
+    auto fn close(self) {
+        if self.open {
+            krl_close_window()
+        }
+    }
+
+    /// Returns `true` when the user pressed Escape or clicked the window close button.
+    pub fn should_close(&self) -> bool {
+        return krl_window_should_close()
+    }
+
+    /// Current screen width in pixels.
+    pub fn width(&self) -> int {
+        return krl_screen_width() as int
+    }
+
+    /// Current screen height in pixels.
+    pub fn height(&self) -> int {
+        return krl_screen_height() as int
+    }
+
+    /// Sets the target frames per second (such as `60`).
+    pub fn set_target_fps(&mut self, fps: int) {
+        krl_set_target_fps(fps as i32)
+    }
+
+    /// Changes the window title.
+    pub fn set_title(&mut self, title: &str) {
+        if let ct = c.text(title) {
+            krl_set_window_title(&ct)
+        }
+    }
+
+    /// Resizes the window to `width x height`.
+    pub fn set_size(&mut self, width: int, height: int) {
+        krl_set_window_size(width as i32, height as i32)
+    }
+
+    /// Current measured FPS.
+    pub fn fps(&self) -> int {
+        return krl_get_fps() as int
+    }
+
+    /// Delta time in seconds for the last frame.
+    pub fn frame_time(&self) -> f32 {
+        return krl_get_frame_time()
+    }
+
+    /// Seconds elapsed since the window opened.
+    pub fn elapsed(&self) -> float {
+        return krl_get_time()
+    }
+
+    /// Saves a PNG screenshot of the current frame to `path`.
+    pub fn screenshot(&self, path: &str) {
+        if let cp = c.text(path) {
+            krl_take_screenshot(&cp)
+        }
+    }
+
+    /// Runs `body` inside `BeginDrawing()` / `EndDrawing()` to render one frame to the window.
+    pub fn draw(&mut self, body: &mut fn(&mut Draw2D)) {
+        krl_begin_drawing()
+        let mut g = Draw2D(active: true)
+        body(&mut g)
+        krl_end_drawing()
+    }
+
+    /// Runs `body` rendering into an offscreen GPU `RenderTexture` framebuffer.
+    pub fn draw_to_texture(&mut self, target: &mut RenderTexture, body: &mut fn(&mut Draw2D)) {
+        krl_begin_texture_mode(target.raw)
+        let mut g = Draw2D(active: true)
+        body(&mut g)
+        krl_end_texture_mode()
+    }
+}
+
+/// 2D drawing context active inside `win.draw(...)` or `win.draw_to_texture(...)`.
+pub struct Draw2D {
+    active: bool
+
+    /// Clears the active framebuffer with `color`.
+    pub fn clear(&mut self, color: Color) {
+        krl_clear_background(c_col(&color))
+    }
+
+    /// Draws a filled rectangle.
+    pub fn rect(&mut self, x: f32, y: f32, w: f32, h: f32, color: Color) {
+        krl_draw_rect(x, y, w, h, c_col(&color))
+    }
+
+    /// Draws a rectangle outline with line thickness `thick`.
+    pub fn rect_lines(&mut self, x: f32, y: f32, w: f32, h: f32, thick: f32, color: Color) {
+        krl_draw_rect_lines(x, y, w, h, thick, c_col(&color))
+    }
+
+    /// Draws a filled rounded rectangle (`roundness` in `0.0..1.0`).
+    pub fn rect_rounded(&mut self, x: f32, y: f32, w: f32, h: f32, roundness: f32, color: Color) {
+        krl_draw_rect_rounded(x, y, w, h, roundness, 8i32, c_col(&color))
+    }
+
+    /// Draws a filled circle at `(cx, cy)`.
+    pub fn circle(&mut self, cx: f32, cy: f32, radius: f32, color: Color) {
+        krl_draw_circle(cx, cy, radius, c_col(&color))
+    }
+
+    /// Draws a circle outline at `(cx, cy)`.
+    pub fn circle_lines(&mut self, cx: f32, cy: f32, radius: f32, color: Color) {
+        krl_draw_circle_lines(cx, cy, radius, c_col(&color))
+    }
+
+    /// Draws a line segment from `(x1, y1)` to `(x2, y2)` with thickness `thick`.
+    pub fn line(&mut self, x1: f32, y1: f32, x2: f32, y2: f32, thick: f32, color: Color) {
+        krl_draw_line(x1, y1, x2, y2, thick, c_col(&color))
+    }
+
+    /// Draws a filled triangle from counter-clockwise vertices `v1, v2, v3`.
+    pub fn triangle(&mut self, v1: Vec2, v2: Vec2, v3: Vec2, color: Color) {
+        krl_draw_triangle(c_v2(&v1), c_v2(&v2), c_v2(&v3), c_col(&color))
+    }
+
+    /// Draws a filled regular polygon with `sides` edges.
+    pub fn poly(&mut self, center: Vec2, sides: int, radius: f32, rotation_deg: f32, color: Color) {
+        krl_draw_poly(c_v2(&center), sides as i32, radius, rotation_deg, c_col(&color))
+    }
+
+    /// Draws text using raylib's built-in bitmap font.
+    pub fn text(&mut self, text: &str, x: int, y: int, font_size: int, color: Color) {
+        if let ct = c.text(text) {
+            krl_draw_text(&ct, x as i32, y as i32, font_size as i32, c_col(&color))
+        }
+    }
+
+    /// Draws the live FPS counter at `(x, y)`.
+    pub fn fps(&mut self, x: int, y: int) {
+        krl_draw_fps(x as i32, y as i32)
+    }
+
+    /// Draws a GPU `Texture` at `(x, y)` tinted by `tint` (use `raylib.white()` for untinted).
+    pub fn texture(&mut self, tex: &Texture, x: int, y: int, tint: Color) {
+        krl_tex_draw(tex.raw, x as i32, y as i32, c_col(&tint))
+    }
+
+    /// Draws a sub-rectangle `src` of `tex` into `dst` with rotation around `origin`.
+    pub fn texture_ex(
+        &mut self,
+        tex: &Texture,
+        src: Rect,
+        dst: Rect,
+        origin: Vec2,
+        rotation_deg: f32,
+        tint: Color,
+    ) {
+        krl_tex_draw_pro(
+            tex.raw,
+            c_rect(&src),
+            c_rect(&dst),
+            c_v2(&origin),
+            rotation_deg,
+            c_col(&tint),
+        )
+    }
+
+    /// Enters a 2D camera transform for the duration of `body`.
+    pub fn mode_2d(&mut self, cam: &Camera2D, body: &mut fn(&mut Draw2D)) {
+        krl_begin_mode_2d(c_v2(&cam.offset), c_v2(&cam.target), cam.rotation, cam.zoom)
+        let mut inner = Draw2D(active: true)
+        body(&mut inner)
+        krl_end_mode_2d()
+    }
+
+    /// Enters a 3D camera pass for the duration of `body`.
+    pub fn mode_3d(&mut self, cam: &Camera3D, body: &mut fn(&mut Draw3D)) {
+        let proj = when cam.projection {
+            Perspective { 0i32 }
+            Orthographic { 1i32 }
+        }
+        krl_begin_mode_3d(c_v3(&cam.position), c_v3(&cam.target), c_v3(&cam.up), cam.fovy, proj)
+        let mut g3 = Draw3D(active: true)
+        body(&mut g3)
+        krl_end_mode_3d()
+    }
+
+    /// Applies a custom GPU `Shader` for the duration of `body`.
+    pub fn with_shader(&mut self, shader: &Shader, body: &mut fn(&mut Draw2D)) {
+        krl_begin_shader_mode(shader.raw)
+        let mut inner = Draw2D(active: true)
+        body(&mut inner)
+        krl_end_shader_mode()
+    }
+}
+
+/// 3D drawing context active inside `g.mode_3d(&cam, |g3| ...)`.
+pub struct Draw3D {
+    active: bool
+
+    /// Draws an XZ reference grid centered at the origin.
+    pub fn grid(&mut self, slices: int, spacing: f32) {
+        krl_draw_grid(slices as i32, spacing)
+    }
+
+    /// Draws a solid 3D box at `pos`.
+    pub fn cube(&mut self, pos: Vec3, width: f32, height: f32, length: f32, color: Color) {
+        krl_draw_cube(c_v3(&pos), width, height, length, c_col(&color))
+    }
+
+    /// Draws a wireframe 3D box at `pos`.
+    pub fn cube_wires(&mut self, pos: Vec3, width: f32, height: f32, length: f32, color: Color) {
+        krl_draw_cube_wires(c_v3(&pos), width, height, length, c_col(&color))
+    }
+
+    /// Draws a solid 3D sphere at `center`.
+    pub fn sphere(&mut self, center: Vec3, radius: f32, color: Color) {
+        krl_draw_sphere(c_v3(&center), radius, c_col(&color))
+    }
+
+    /// Draws a wireframe 3D sphere.
+    pub fn sphere_wires(
+        &mut self,
+        center: Vec3,
+        radius: f32,
+        rings: int,
+        slices: int,
+        color: Color,
+    ) {
+        krl_draw_sphere_wires(c_v3(&center), radius, rings as i32, slices as i32, c_col(&color))
+    }
+
+    /// Draws a solid 3D cylinder (or cone if `radius_top == 0.0`).
+    pub fn cylinder(
+        &mut self,
+        pos: Vec3,
+        radius_top: f32,
+        radius_bottom: f32,
+        height: f32,
+        slices: int,
+        color: Color,
+    ) {
+        krl_draw_cylinder(
+            c_v3(&pos),
+            radius_top,
+            radius_bottom,
+            height,
+            slices as i32,
+            c_col(&color),
+        )
+    }
+
+    /// Draws a wireframe 3D cylinder.
+    pub fn cylinder_wires(
+        &mut self,
+        pos: Vec3,
+        radius_top: f32,
+        radius_bottom: f32,
+        height: f32,
+        slices: int,
+        color: Color,
+    ) {
+        krl_draw_cylinder_wires(
+            c_v3(&pos),
+            radius_top,
+            radius_bottom,
+            height,
+            slices as i32,
+            c_col(&color),
+        )
+    }
+
+    /// Draws a flat horizontal 3D plane at `center`.
+    pub fn plane(&mut self, center: Vec3, size: Vec2, color: Color) {
+        krl_draw_plane(c_v3(&center), c_v2(&size), c_col(&color))
+    }
+
+    /// Draws a 3D line segment between `start` and `end`.
+    pub fn line(&mut self, start: Vec3, end: Vec3, color: Color) {
+        krl_draw_line_3d(c_v3(&start), c_v3(&end), c_col(&color))
+    }
+
+    /// Draws a single 3D point at `pos`.
+    pub fn point(&mut self, pos: Vec3, color: Color) {
+        krl_draw_point_3d(c_v3(&pos), c_col(&color))
+    }
+
+    /// Draws the wireframe outline of a `BoundingBox`.
+    pub fn bounding_box(&mut self, box: BoundingBox, color: Color) {
+        krl_draw_bounding_box(c_bbox(&box), c_col(&color))
+    }
+
+    /// Draws a 3D `Model` at `pos` with uniform `scale` and `tint`.
+    pub fn model(&mut self, model: &Model, pos: Vec3, scale: f32, tint: Color) {
+        krl_model_draw(model.raw, c_v3(&pos), scale, c_col(&tint))
+    }
+
+    /// Draws a 3D `Model` in wireframe mode.
+    pub fn model_wires(&mut self, model: &Model, pos: Vec3, scale: f32, tint: Color) {
+        krl_model_draw_wires(model.raw, c_v3(&pos), scale, c_col(&tint))
+    }
+
+    /// Draws a 3D `Model` with explicit rotation axis, angle (degrees), and non-uniform scale.
+    pub fn model_ex(
+        &mut self,
+        model: &Model,
+        pos: Vec3,
+        rot_axis: Vec3,
+        rot_angle_deg: f32,
+        scale: Vec3,
+        tint: Color,
+    ) {
+        krl_model_draw_ex(
+            model.raw,
+            c_v3(&pos),
+            c_v3(&rot_axis),
+            rot_angle_deg,
+            c_v3(&scale),
+            c_col(&tint),
+        )
+    }
+}
+
+/// CPU-side raylib image (works even without an open window). Automatically unloaded on drop.
+pub struct RlImage {
+    raw: *mut krl_image
+
+    auto fn close(self) {
+        krl_img_unload(self.raw)
+    }
+
+    /// Generates a solid-color CPU image.
+    pub fn solid(width: int, height: int, color: Color) -> RlImage fails str {
+        let raw = krl_img_gen_color(width as i32, height as i32, c_col(&color)) else {
+            fail str("failed to generate raylib image")
+        }
+        return RlImage(raw: raw)
+    }
+
+    /// Generates a vertical linear gradient CPU image.
+    pub fn gradient_v(width: int, height: int, top: Color, bottom: Color) -> RlImage fails str {
+        let raw = krl_img_gen_gradient_v(
+            width as i32,
+            height as i32,
+            c_col(&top),
+            c_col(&bottom),
+        ) else {
+            fail str("failed to generate gradient image")
+        }
+        return RlImage(raw: raw)
+    }
+
+    /// Generates a checkerboard CPU image.
+    pub fn checked(
+        width: int,
+        height: int,
+        checks_x: int,
+        checks_y: int,
+        c1: Color,
+        c2: Color,
+    ) -> RlImage fails str {
+        let raw = krl_img_gen_checked(
+            width as i32,
+            height as i32,
+            checks_x as i32,
+            checks_y as i32,
+            c_col(&c1),
+            c_col(&c2),
+        ) else {
+            fail str("failed to generate checkerboard image")
+        }
+        return RlImage(raw: raw)
+    }
+
+    /// Loads a PNG, BMP, TGA, or JPG image from disk into CPU memory.
+    pub fn load(path: &str) -> RlImage fails str {
+        let cp = c.text(path) else { fail str("path contains NUL byte") }
+        let raw = krl_img_load(&cp) else {
+            fail f"failed to load image '{path}'"
+        }
+        return RlImage(raw: raw)
+    }
+
+    /// Image width in pixels.
+    pub fn width(&self) -> int { return krl_img_width(self.raw) as int }
+
+    /// Image height in pixels.
+    pub fn height(&self) -> int { return krl_img_height(self.raw) as int }
+
+    /// Exports this CPU image to disk (PNG, BMP, TGA, or RAW).
+    pub fn export(&self, path: &str) fails str {
+        let cp = c.text(path) else { fail str("path contains NUL byte") }
+        if !krl_img_export(self.raw, &cp) {
+            fail f"failed to export image '{path}'"
+        }
+    }
+
+    /// Resizes this image in place.
+    pub fn resize(&mut self, width: int, height: int) {
+        krl_img_resize(self.raw, width as i32, height as i32)
+    }
+
+    /// Crops this image in place.
+    pub fn crop(&mut self, rect: Rect) { krl_img_crop(self.raw, c_rect(&rect)) }
+
+    /// Flips this image vertically in place.
+    pub fn flip_v(&mut self) { krl_img_flip_v(self.raw) }
+
+    /// Flips this image horizontally in place.
+    pub fn flip_h(&mut self) { krl_img_flip_h(self.raw) }
+
+    /// Draws a filled rectangle directly onto this CPU image.
+    pub fn draw_rect(&mut self, x: int, y: int, w: int, h: int, color: Color) {
+        krl_img_draw_rect(self.raw, x as i32, y as i32, w as i32, h as i32, c_col(&color))
+    }
+
+    /// Draws a filled circle directly onto this CPU image.
+    pub fn draw_circle(&mut self, cx: int, cy: int, radius: int, color: Color) {
+        krl_img_draw_circle(self.raw, cx as i32, cy as i32, radius as i32, c_col(&color))
+    }
+
+    /// Copies the image pixels out as tightly packed RGBA8 bytes.
+    pub fn to_rgba(&self) -> [u8] fails str {
+        let mut len: usize = 0
+        let ptr = krl_img_to_rgba(self.raw, &mut len) else {
+            fail str("failed to read image RGBA pixels")
+        }
+        let bytes = c.read_bytes(ptr, len)
+        krl_free_bytes(ptr)
+        return bytes
+    }
+
+    /// Uploads this CPU image to a GPU `Texture` (requires an active `Window`).
+    pub fn to_texture(&self) -> Texture fails str {
+        let raw = krl_tex_from_image(self.raw) else {
+            fail str("failed to upload texture to GPU")
+        }
+        return Texture(raw: raw)
+    }
+}
+
+/// GPU-resident 2D texture owned by raylib. Automatically unloaded when dropped.
+pub struct Texture {
+    raw: *mut krl_texture
+
+    auto fn close(self) {
+        krl_tex_unload(self.raw)
+    }
+
+    /// Loads an image file directly into GPU texture memory (requires an active `Window`).
+    pub fn load(path: &str) -> Texture fails str {
+        let cp = c.text(path) else { fail str("path contains NUL byte") }
+        let raw = krl_tex_load(&cp) else {
+            fail f"failed to load texture '{path}'"
+        }
+        return Texture(raw: raw)
+    }
+
+    /// Texture width in pixels.
+    pub fn width(&self) -> int { return krl_tex_width(self.raw) as int }
+
+    /// Texture height in pixels.
+    pub fn height(&self) -> int { return krl_tex_height(self.raw) as int }
+}
+
+/// Offscreen GPU framebuffer target (`RenderTexture2D`) for post-processing or headless rendering.
+pub struct RenderTexture {
+    raw: *mut krl_render_texture
+
+    auto fn close(self) {
+        krl_rt_unload(self.raw)
+    }
+
+    /// Allocates an offscreen GPU render target of size `width x height`.
+    pub fn new(width: int, height: int) -> RenderTexture fails str {
+        let raw = krl_rt_load(width as i32, height as i32) else {
+            fail str("failed to create render texture (requires active Window)")
+        }
+        return RenderTexture(raw: raw)
+    }
+
+    /// Render target width in pixels.
+    pub fn width(&self) -> int { return krl_rt_width(self.raw) as int }
+
+    /// Render target height in pixels.
+    pub fn height(&self) -> int { return krl_rt_height(self.raw) as int }
+
+    /// Downloads the rendered GPU pixels back into a CPU `RlImage`.
+    pub fn read_image(&self) -> RlImage fails str {
+        let raw = krl_rt_read_image(self.raw) else {
+            fail str("failed to read pixels from render texture")
+        }
+        return RlImage(raw: raw)
+    }
+}
+
+/// A 3D mesh/model loaded from disk (`.obj`, `.gltf`, `.glb`) or generated procedurally.
+pub struct Model {
+    raw: *mut krl_model
+
+    auto fn close(self) {
+        krl_model_unload(self.raw)
+    }
+
+    /// Procedurally generates a box `Model`.
+    pub fn cube(width: f32, height: f32, length: f32) -> Model fails str {
+        let raw = krl_model_cube(width, height, length) else {
+            fail str("failed to generate cube model")
+        }
+        return Model(raw: raw)
+    }
+
+    /// Procedurally generates a sphere `Model`.
+    pub fn sphere(radius: f32, rings: int, slices: int) -> Model fails str {
+        let raw = krl_model_sphere(radius, rings as i32, slices as i32) else {
+            fail str("failed to generate sphere model")
+        }
+        return Model(raw: raw)
+    }
+
+    /// Procedurally generates a cylinder `Model`.
+    pub fn cylinder(radius: f32, height: f32, slices: int) -> Model fails str {
+        let raw = krl_model_cylinder(radius, height, slices as i32) else {
+            fail str("failed to generate cylinder model")
+        }
+        return Model(raw: raw)
+    }
+
+    /// Procedurally generates a subdivided flat plane `Model`.
+    pub fn plane(width: f32, length: f32) -> Model fails str {
+        let raw = krl_model_plane(width, length) else { fail str("failed to generate plane model") }
+        return Model(raw: raw)
+    }
+
+    /// Procedurally generates a torus `Model`.
+    pub fn torus(radius: f32, size: f32, rad_seg: int, sides: int) -> Model fails str {
+        let raw = krl_model_torus(radius, size, rad_seg as i32, sides as i32) else {
+            fail str("failed to generate torus model")
+        }
+        return Model(raw: raw)
+    }
+
+    /// Loads a 3D model from disk (`.obj`, `.gltf`, `.glb`, `.iqm`, `.vox`).
+    pub fn load(path: &str) -> Model fails str {
+        let cp = c.text(path) else { fail str("path contains NUL byte") }
+        let raw = krl_model_load(&cp) else { fail f"failed to load 3D model '{path}'" }
+        return Model(raw: raw)
+    }
+
+    /// Axis-aligned bounding box of this model in local space.
+    pub fn bounding_box(&self) -> BoundingBox {
+        return from_cbbox(krl_model_bbox(self.raw))
+    }
+
+    /// Number of meshes contained in this model.
+    pub fn mesh_count(&self) -> int {
+        return krl_model_mesh_count(self.raw) as int
+    }
+}
+
+/// A compiled GPU GLSL shader program. Automatically unloaded on drop.
+pub struct Shader {
+    raw: *mut krl_shader
+
+    auto fn close(self) {
+        krl_shader_unload(self.raw)
+    }
+
+    /// Compiles a shader from GLSL vertex and fragment source strings (pass `""` to use raylib's default).
+    pub fn from_memory(vs_code: &str, fs_code: &str) -> Shader fails str {
+        let cv = c.text(vs_code) else { fail str("vs_code contains NUL byte") }
+        let cf = c.text(fs_code) else { fail str("fs_code contains NUL byte") }
+        let raw = krl_shader_from_memory(&cv, &cf) else {
+            fail str("failed to compile GLSL shader")
+        }
+        return Shader(raw: raw)
+    }
+
+    /// Loads and compiles a shader from file paths (pass `""` for default vertex or fragment shader).
+    pub fn load(vs_path: &str, fs_path: &str) -> Shader fails str {
+        let cv = c.text(vs_path) else { fail str("vs_path contains NUL byte") }
+        let cf = c.text(fs_path) else { fail str("fs_path contains NUL byte") }
+        let raw = krl_shader_load(&cv, &cf) else {
+            fail str("failed to load GLSL shader")
+        }
+        return Shader(raw: raw)
+    }
+
+    /// Returns `true` if the shader compiled and linked successfully.
+    pub fn is_valid(&self) -> bool { return krl_shader_is_valid(self.raw) }
+
+    /// Looks up a shader uniform location by name (returns `-1` if not found).
+    pub fn uniform_loc(&self, name: &str) -> int {
+        let cn = c.text(name) else { return -1 }
+        return krl_shader_loc(self.raw, &cn) as int
+    }
+
+    /// Sets a `float` shader uniform.
+    pub fn set_float(&mut self, loc: int, val: f32) {
+        krl_shader_set_float(self.raw, loc as i32, val)
+    }
+
+    /// Sets an `int` shader uniform.
+    pub fn set_int(&mut self, loc: int, val: int) {
+        krl_shader_set_int(self.raw, loc as i32, val as i32)
+    }
+
+    /// Sets a `vec2` shader uniform.
+    pub fn set_vec2(&mut self, loc: int, val: Vec2) {
+        krl_shader_set_vec2(self.raw, loc as i32, c_v2(&val))
+    }
+
+    /// Sets a `vec3` shader uniform.
+    pub fn set_vec3(&mut self, loc: int, val: Vec3) {
+        krl_shader_set_vec3(self.raw, loc as i32, c_v3(&val))
+    }
+}
+
+/// Returns the linked raylib version string (such as `"6.2"`).
+pub fn version() -> str {
+    return c.read_text(krl_version()) else str("")
+}
+
+/// Silences (`true`) or restores (`false`) raylib diagnostic console logs.
+pub fn set_quiet(quiet: bool) {
+    // LOG_NONE = 7, LOG_WARNING = 4
+    krl_set_log_level(quiet ? 7i32 : 4i32)
+}
+
+/// Opens a resizable, 4x-MSAA raylib window targeting 60 FPS.
+pub fn window(width: int, height: int, title: &str) -> Window fails str {
+    return try window_with(width, height, title, FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT)
+}
+
+/// Opens a raylib window with explicit `FLAG_*` configuration flags (use `FLAG_WINDOW_HIDDEN` for offscreen GPU tests).
+pub fn window_with(width: int, height: int, title: &str, flags: u32) -> Window fails str {
+    krl_set_config_flags(flags)
+    let ct = c.text(title) else { fail str("window title contains NUL byte") }
+    krl_init_window(width as i32, height as i32, &ct)
+    if !krl_is_window_ready() {
+        fail str("failed to initialize raylib window")
+    }
+    krl_set_target_fps(60i32)
+    return Window(open: true)
+}
+
+/// Measures text width in pixels for raylib's default font.
+pub fn measure_text(text: &str, font_size: int) -> int {
+    let ct = c.text(text) else { return 0 }
+    return krl_measure_text(&ct, font_size as i32) as int
+}
+
+/// Returns `true` while keyboard key `key` is held down.
+pub fn is_key_down(key: int) -> bool { return krl_is_key_down(key as i32) }
+
+/// Returns `true` on the frame keyboard key `key` was pressed.
+pub fn is_key_pressed(key: int) -> bool { return krl_is_key_pressed(key as i32) }
+
+/// Returns `true` on the frame keyboard key `key` was released.
+pub fn is_key_released(key: int) -> bool { return krl_is_key_released(key as i32) }
+
+/// Returns `true` while mouse button `btn` is held down.
+pub fn is_mouse_down(btn: int) -> bool { return krl_is_mouse_down(btn as i32) }
+
+/// Returns `true` on the frame mouse button `btn` was clicked.
+pub fn is_mouse_pressed(btn: int) -> bool { return krl_is_mouse_pressed(btn as i32) }
+
+/// Current mouse cursor position in window coordinates.
+pub fn mouse_position() -> Vec2 { return from_cv2(krl_mouse_position()) }
+
+/// Mouse movement delta since the previous frame.
+pub fn mouse_delta() -> Vec2 { return from_cv2(krl_mouse_delta()) }
+
+/// Vertical mouse wheel scroll delta.
+pub fn mouse_wheel() -> f32 { return krl_mouse_wheel() }
+
+/// Returns `true` if gamepad index `gamepad` is connected.
+pub fn is_gamepad_available(gamepad: int) -> bool {
+    return krl_is_gamepad_available(gamepad as i32)
+}
+
+/// Tests 2D overlap between rectangles `a` and `b`.
+pub fn check_recs(a: Rect, b: Rect) -> bool { return krl_check_recs(c_rect(&a), c_rect(&b)) }
+
+/// Tests 2D overlap between two circles.
+pub fn check_circles(c1: Vec2, r1: f32, c2: Vec2, r2: f32) -> bool {
+    return krl_check_circles(c_v2(&c1), r1, c_v2(&c2), r2)
+}
+
+/// Tests 2D overlap between a circle and a rectangle.
+pub fn check_circle_rec(center: Vec2, radius: f32, rec: Rect) -> bool {
+    return krl_check_circle_rec(c_v2(&center), radius, c_rect(&rec))
+}
+
+/// Tests whether 2D point `pt` lies inside `rec`.
+pub fn check_point_rec(pt: Vec2, rec: Rect) -> bool {
+    return krl_check_point_rec(c_v2(&pt), c_rect(&rec))
+}
+
+/// Tests whether 2D point `pt` lies inside a circle.
+pub fn check_point_circle(pt: Vec2, center: Vec2, radius: f32) -> bool {
+    return krl_check_point_circle(c_v2(&pt), c_v2(&center), radius)
+}
+
+/// Tests 3D overlap between two spheres.
+pub fn check_spheres(c1: Vec3, r1: f32, c2: Vec3, r2: f32) -> bool {
+    return krl_check_spheres(c_v3(&c1), r1, c_v3(&c2), r2)
+}
+
+/// Tests 3D overlap between two axis-aligned bounding boxes.
+pub fn check_boxes(b1: BoundingBox, b2: BoundingBox) -> bool {
+    return krl_check_boxes(c_bbox(&b1), c_bbox(&b2))
+}
+
+/// Tests 3D overlap between a bounding box and a sphere.
+pub fn check_box_sphere(box: BoundingBox, center: Vec3, radius: f32) -> bool {
+    return krl_check_box_sphere(c_bbox(&box), c_v3(&center), radius)
+}
+
+/// Ray-casts against a 3D sphere and returns hit status, distance, point, and surface normal.
+pub fn ray_collision_sphere(origin: Vec3, dir: Vec3, center: Vec3, radius: f32) -> RayHit {
+    let h = krl_ray_sphere(c_v3(&origin), c_v3(&dir), c_v3(&center), radius)
+    return RayHit(
+        hit: h.hit,
+        distance: h.distance,
+        point: from_cv3(h.point),
+        normal: from_cv3(h.normal),
+    )
+}
+
+/// Ray-casts against a 3D axis-aligned bounding box and returns hit status, distance, point, and normal.
+pub fn ray_collision_box(origin: Vec3, dir: Vec3, box: BoundingBox) -> RayHit {
+    let h = krl_ray_box(c_v3(&origin), c_v3(&dir), c_bbox(&box))
+    return RayHit(
+        hit: h.hit,
+        distance: h.distance,
+        point: from_cv3(h.point),
+        normal: from_cv3(h.normal),
+    )
+}

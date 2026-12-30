@@ -1,0 +1,11 @@
+[package]
+name = "raylib"
+version = "0.1.0"
+edition = "2026"
+kraken = "0.7"
+entry = "src/main.kr"
+
+[c]
+link = ["raylib"]
+sources = ["c/raylib_shim.c"]
+include = ["c"]

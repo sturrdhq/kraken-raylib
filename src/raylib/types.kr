@@ -1,0 +1,287 @@
+/// Window configuration flag: enable VSync.
+pub const FLAG_VSYNC_HINT: u32 = 0x00000040u32
+/// Window configuration flag: allow resizing the window.
+pub const FLAG_WINDOW_RESIZABLE: u32 = 0x00000004u32
+/// Window configuration flag: create the window hidden (useful for offscreen GPU rendering).
+pub const FLAG_WINDOW_HIDDEN: u32 = 0x00000080u32
+/// Window configuration flag: request 4x MSAA anti-aliasing.
+pub const FLAG_MSAA_4X_HINT: u32 = 0x00000020u32
+/// Window configuration flag: enable High-DPI / Retina resolution.
+pub const FLAG_WINDOW_HIGHDPI: u32 = 0x00002000u32
+
+/// Key code for Space.
+pub const KEY_SPACE: int = 32
+/// Key code for Escape.
+pub const KEY_ESCAPE: int = 256
+/// Key code for Enter.
+pub const KEY_ENTER: int = 257
+/// Key code for Right Arrow.
+pub const KEY_RIGHT: int = 262
+/// Key code for Left Arrow.
+pub const KEY_LEFT: int = 263
+/// Key code for Down Arrow.
+pub const KEY_DOWN: int = 264
+/// Key code for Up Arrow.
+pub const KEY_UP: int = 265
+/// Key code for W.
+pub const KEY_W: int = 87
+/// Key code for A.
+pub const KEY_A: int = 65
+/// Key code for S.
+pub const KEY_S: int = 83
+/// Key code for D.
+pub const KEY_D: int = 68
+
+/// Left mouse button constant.
+pub const MOUSE_LEFT: int = 0
+/// Right mouse button constant.
+pub const MOUSE_RIGHT: int = 1
+/// Middle mouse button constant.
+pub const MOUSE_MIDDLE: int = 2
+
+/// 2D floating-point vector.
+pub struct Vec2 {
+    /// X component.
+    pub x: f32
+    /// Y component.
+    pub y: f32
+
+    /// Creates a `Vec2(x, y)`.
+    pub fn new(x: f32, y: f32) -> Vec2 {
+        return Vec2(x: x, y: y)
+    }
+
+    /// Zero vector `(0, 0)`.
+    pub fn zero() -> Vec2 {
+        return Vec2(x: 0.0f32, y: 0.0f32)
+    }
+
+    /// Vector addition `self + other`.
+    pub fn add(&self, other: &Vec2) -> Vec2 {
+        return Vec2(x: self.x + other.x, y: self.y + other.y)
+    }
+
+    /// Vector scaling `self * s`.
+    pub fn scale(&self, s: f32) -> Vec2 {
+        return Vec2(x: self.x * s, y: self.y * s)
+    }
+}
+
+/// 3D floating-point vector.
+pub struct Vec3 {
+    /// X component.
+    pub x: f32
+    /// Y component.
+    pub y: f32
+    /// Z component.
+    pub z: f32
+
+    /// Creates a `Vec3(x, y, z)`.
+    pub fn new(x: f32, y: f32, z: f32) -> Vec3 {
+        return Vec3(x: x, y: y, z: z)
+    }
+
+    /// Zero vector `(0, 0, 0)`.
+    pub fn zero() -> Vec3 {
+        return Vec3(x: 0.0f32, y: 0.0f32, z: 0.0f32)
+    }
+
+    /// Unit vector `(1, 1, 1)`.
+    pub fn one() -> Vec3 {
+        return Vec3(x: 1.0f32, y: 1.0f32, z: 1.0f32)
+    }
+
+    /// Up axis `(0, 1, 0)`.
+    pub fn up() -> Vec3 {
+        return Vec3(x: 0.0f32, y: 1.0f32, z: 0.0f32)
+    }
+
+    /// Vector addition `self + other`.
+    pub fn add(&self, other: &Vec3) -> Vec3 {
+        return Vec3(x: self.x + other.x, y: self.y + other.y, z: self.z + other.z)
+    }
+
+    /// Vector subtraction `self - other`.
+    pub fn sub(&self, other: &Vec3) -> Vec3 {
+        return Vec3(x: self.x - other.x, y: self.y - other.y, z: self.z - other.z)
+    }
+
+    /// Dot product of two 3D vectors.
+    pub fn dot(&self, other: &Vec3) -> f32 {
+        return self.x * other.x + self.y * other.y + self.z * other.z
+    }
+
+    /// Cross product `self x other`.
+    pub fn cross(&self, other: &Vec3) -> Vec3 {
+        return Vec3(
+            x: self.y * other.z - self.z * other.y,
+            y: self.z * other.x - self.x * other.z,
+            z: self.x * other.y - self.y * other.x,
+        )
+    }
+}
+
+/// 2D rectangle (`x, y, width, height`).
+pub struct Rect {
+    /// Left X coordinate.
+    pub x: f32
+    /// Top Y coordinate.
+    pub y: f32
+    /// Width.
+    pub width: f32
+    /// Height.
+    pub height: f32
+
+    /// Creates a `Rect`.
+    pub fn new(x: f32, y: f32, width: f32, height: f32) -> Rect {
+        return Rect(x: x, y: y, width: width, height: height)
+    }
+}
+
+/// 8-bit RGBA color.
+pub struct Color {
+    /// Red channel (`0..255`).
+    pub r: u8
+    /// Green channel (`0..255`).
+    pub g: u8
+    /// Blue channel (`0..255`).
+    pub b: u8
+    /// Alpha channel (`0..255`).
+    pub a: u8
+
+    /// Opaque RGB color.
+    pub fn rgb(r: u8, g: u8, b: u8) -> Color {
+        return Color(r: r, g: g, b: b, a: 255u8)
+    }
+
+    /// RGBA color with explicit alpha.
+    pub fn rgba(r: u8, g: u8, b: u8, a: u8) -> Color {
+        return Color(r: r, g: g, b: b, a: a)
+    }
+
+    /// Returns this color with its alpha scaled by `alpha` (`0.0..1.0`).
+    pub fn fade(&self, alpha: f32) -> Color {
+        let clamped = alpha < 0.0f32 ? 0.0f32 : alpha > 1.0f32 ? 1.0f32 : alpha
+        return Color(r: self.r, g: self.g, b: self.b, a: ((clamped * 255.0f32) as int) as u8)
+    }
+}
+
+/// 2D camera transform for panning, zooming, and rotating 2D scenes.
+pub struct Camera2D {
+    /// Screen-space origin offset.
+    pub offset: Vec2
+    /// World-space focus point.
+    pub target: Vec2
+    /// Rotation angle in degrees.
+    pub rotation: f32
+    /// Zoom factor (`1.0` = default).
+    pub zoom: f32
+
+    /// Creates a default 2D camera centered on `target` with `zoom = 1.0`.
+    pub fn new(offset: Vec2, target: Vec2) -> Camera2D {
+        return Camera2D(offset: offset, target: target, rotation: 0.0f32, zoom: 1.0f32)
+    }
+}
+
+/// Projection mode for `Camera3D`.
+pub enum Projection {
+    /// Standard perspective projection.
+    Perspective
+    /// Parallel orthographic projection (useful for CAD / isometric views).
+    Orthographic
+}
+
+/// 3D camera definition for rendering 3D scenes.
+///
+/// ```kraken
+/// import "raylib"
+///
+/// let cam = raylib.Camera3D.perspective(
+///     raylib.Vec3.new(6.0f32, 5.0f32, 6.0f32),
+///     raylib.Vec3.zero(),
+///     45.0f32,
+/// )
+/// ```
+pub struct Camera3D {
+    /// Camera eye position in world space.
+    pub position: Vec3
+    /// Point in world space the camera looks at.
+    pub target: Vec3
+    /// Up direction vector (usually `Vec3.up()`).
+    pub up: Vec3
+    /// Vertical field of view in degrees (or orthographic height).
+    pub fovy: f32
+    /// Perspective or orthographic projection.
+    pub projection: Projection
+
+    /// Creates a perspective 3D camera with `up = (0, 1, 0)`.
+    pub fn perspective(position: Vec3, target: Vec3, fovy: f32) -> Camera3D {
+        return Camera3D(
+            position: position,
+            target: target,
+            up: Vec3.up(),
+            fovy: fovy,
+            projection: Projection.Perspective,
+        )
+    }
+
+    /// Creates an orthographic 3D camera looking at `target`.
+    pub fn orthographic(position: Vec3, target: Vec3, size: f32) -> Camera3D {
+        return Camera3D(
+            position: position,
+            target: target,
+            up: Vec3.up(),
+            fovy: size,
+            projection: Projection.Orthographic,
+        )
+    }
+}
+
+/// 3D axis-aligned bounding box (`min` to `max`).
+pub struct BoundingBox {
+    /// Minimum corner `(x, y, z)`.
+    pub min: Vec3
+    /// Maximum corner `(x, y, z)`.
+    pub max: Vec3
+
+    /// Creates a `BoundingBox` from `min` and `max` corners.
+    pub fn new(min: Vec3, max: Vec3) -> BoundingBox {
+        return BoundingBox(min: min, max: max)
+    }
+}
+
+/// Ray-cast intersection result against a 3D sphere or bounding box.
+pub struct RayHit {
+    /// True if the ray intersected the target geometry.
+    pub hit: bool
+    /// Distance along the ray to the hit point.
+    pub distance: f32
+    /// World-space intersection point.
+    pub point: Vec3
+    /// Surface normal at the intersection point.
+    pub normal: Vec3
+}
+
+/// Named color helper: pure white.
+pub fn white() -> Color { return Color.rgb(255u8, 255u8, 255u8) }
+
+/// Named color helper: pure black.
+pub fn black() -> Color { return Color.rgb(0u8, 0u8, 0u8) }
+
+/// Named color helper: Kraken coral (`#FF5B3A`).
+pub fn coral() -> Color { return Color.rgb(255u8, 91u8, 58u8) }
+
+/// Named color helper: Kraken gold (`#FFD23F`).
+pub fn gold() -> Color { return Color.rgb(255u8, 210u8, 63u8) }
+
+/// Named color helper: Kraken deep teal (`#06222B`).
+pub fn dark_teal() -> Color { return Color.rgb(6u8, 34u8, 43u8) }
+
+/// Named color helper: bright red.
+pub fn red() -> Color { return Color.rgb(230u8, 41u8, 55u8) }
+
+/// Named color helper: bright green.
+pub fn green() -> Color { return Color.rgb(0u8, 228u8, 48u8) }
+
+/// Named color helper: bright blue.
+pub fn blue() -> Color { return Color.rgb(0u8, 121u8, 241u8) }

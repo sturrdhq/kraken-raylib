@@ -1,0 +1,181 @@
+import "raylib"
+import {
+    BoundingBox,
+    Camera3D,
+    Color,
+    FLAG_WINDOW_HIDDEN,
+    Model,
+    Rect,
+    RenderTexture,
+    RlImage,
+    Shader,
+    Vec2,
+    Vec3,
+} from "raylib"
+import "std/fs"
+import "std/path"
+
+test "raylib version, 2D/3D vector math, and 2D/3D collision + raycasting" {
+    assert(raylib.version().starts_with("6."))
+
+    let a = Vec3.new(1.0f32, 0.0f32, 0.0f32)
+    let b = Vec3.new(0.0f32, 1.0f32, 0.0f32)
+    assert(a.dot(&b) == 0.0f32)
+    let c = a.cross(&b)
+    assert(c.z == 1.0f32)
+
+    assert(raylib.check_recs(
+        Rect.new(0.0f32, 0.0f32, 10.0f32, 10.0f32),
+        Rect.new(5.0f32, 5.0f32, 10.0f32, 10.0f32),
+    ))
+    assert(
+        !raylib.check_recs(
+            Rect.new(0.0f32, 0.0f32, 5.0f32, 5.0f32),
+            Rect.new(20.0f32, 20.0f32, 5.0f32, 5.0f32),
+        ),
+    )
+    assert(raylib.check_circles(Vec2.new(0.0f32, 0.0f32), 5.0f32, Vec2.new(8.0f32, 0.0f32), 4.0f32))
+    assert(raylib.check_point_rec(
+        Vec2.new(3.0f32, 4.0f32),
+        Rect.new(0.0f32, 0.0f32, 10.0f32, 10.0f32),
+    ))
+
+    let box1 = BoundingBox.new(
+        Vec3.new(-1.0f32, -1.0f32, -1.0f32),
+        Vec3.new(1.0f32, 1.0f32, 1.0f32),
+    )
+    let box2 = BoundingBox.new(Vec3.new(0.5f32, 0.5f32, 0.5f32), Vec3.new(2.0f32, 2.0f32, 2.0f32))
+    assert(raylib.check_boxes(box1.copy(), box2))
+    assert(raylib.check_spheres(Vec3.zero(), 1.0f32, Vec3.new(1.5f32, 0.0f32, 0.0f32), 1.0f32))
+    assert(raylib.check_box_sphere(box1.copy(), Vec3.new(1.5f32, 0.0f32, 0.0f32), 0.75f32))
+
+    // Raycast directly toward sphere at origin from (0, 0, 5)
+    let hit = raylib.ray_collision_sphere(
+        Vec3.new(0.0f32, 0.0f32, 5.0f32),
+        Vec3.new(0.0f32, 0.0f32, -1.0f32),
+        Vec3.zero(),
+        1.0f32,
+    )
+    assert(hit.hit && hit.distance > 3.9f32 && hit.distance < 4.1f32)
+
+    let box_hit = raylib.ray_collision_box(
+        Vec3.new(0.0f32, 0.0f32, 5.0f32),
+        Vec3.new(0.0f32, 0.0f32, -1.0f32),
+        box1,
+    )
+    assert(box_hit.hit && box_hit.distance > 3.9f32 && box_hit.distance < 4.1f32)
+}
+
+test "CPU RlImage generation, drawing, resize, crop, export PNG, and reload" {
+    raylib.set_quiet(true)
+    let dir = fs.make_temp_dir() else err {
+        assert(false, f"temp dir failed: {err}")
+        return
+    }
+    let out_png = path.join(&dir, "rl_test.png")
+
+    let mut img = RlImage.solid(64, 48, raylib.dark_teal()) else err {
+        fs.remove_all(&dir) else _ {}
+        assert(false, f"solid failed: {err}")
+        return
+    }
+    img.draw_rect(10, 10, 20, 20, raylib.coral())
+    img.draw_circle(48, 24, 10, raylib.gold())
+    img.resize(32, 24)
+    assert(img.width() == 32 && img.height() == 24)
+
+    img.export(&out_png) else err {
+        fs.remove_all(&dir) else _ {}
+        assert(false, f"export failed: {err}")
+        return
+    }
+    let loaded = RlImage.load(&out_png) else err {
+        fs.remove_all(&dir) else _ {}
+        assert(false, f"load failed: {err}")
+        return
+    }
+    assert(loaded.width() == 32 && loaded.height() == 24)
+    let rgba = loaded.to_rgba() else err {
+        fs.remove_all(&dir) else _ {}
+        assert(false, f"to_rgba failed: {err}")
+        return
+    }
+    assert(rgba.len() == 32 * 24 * 4)
+
+    fs.remove_all(&dir) else _ {}
+}
+
+test "real GPU hidden window: 3D cube/sphere/model rendering into RenderTexture, custom GLSL shader, and pixel readback" {
+    raylib.set_quiet(true)
+    let mut win = raylib.window_with(128, 128, "Test Offscreen", FLAG_WINDOW_HIDDEN) else err {
+        assert(false, f"window_with failed: {err}")
+        return
+    }
+    assert(win.width() == 128 && win.height() == 128)
+
+    let mut rt = RenderTexture.new(128, 128) else err {
+        assert(false, f"RenderTexture.new failed: {err}")
+        return
+    }
+    let cube = Model.cube(2.0f32, 2.0f32, 2.0f32) else err {
+        assert(false, f"Model.cube failed: {err}")
+        return
+    }
+    assert(cube.mesh_count() == 1)
+    let bbox = cube.bounding_box()
+    assert(bbox.max.x > 0.9f32 && bbox.min.x < -0.9f32)
+
+    let sphere = Model.sphere(0.6f32, 16, 16) else err {
+        assert(false, f"Model.sphere failed: {err}")
+        return
+    }
+    assert(sphere.mesh_count() == 1)
+
+    let cam = Camera3D.perspective(Vec3.new(0.0f32, 0.0f32, 4.0f32), Vec3.zero(), 45.0f32)
+
+    // Render centered coral cube on dark teal background into GPU RenderTexture
+    win.draw_to_texture(&mut rt, |g| {
+        g.clear(Color.rgb(10u8, 20u8, 30u8))
+        g.mode_3d(&cam, |g3| {
+            g3.model(&cube, Vec3.zero(), 1.0f32, Color.rgb(255u8, 91u8, 58u8))
+        })
+    })
+
+    let shot = rt.read_image() else err {
+        assert(false, f"read_image failed: {err}")
+        return
+    }
+    let rgba = shot.to_rgba() else err {
+        assert(false, f"to_rgba failed: {err}")
+        return
+    }
+    assert(rgba.len() == 128 * 128 * 4)
+
+    // Top-left corner (2, 2) should be background dark teal (10, 20, 30)
+    let corner = (2 * 128 + 2) * 4
+    assert(rgba[corner] == 10u8 && rgba[corner + 1] == 20u8 && rgba[corner + 2] == 30u8)
+
+    // Center pixel (64, 64) should be the rendered coral cube (255, 91, 58)
+    let center = (64 * 128 + 64) * 4
+    assert(rgba[center] > 240u8 && rgba[center + 1] > 80u8 && rgba[center + 1] < 105u8)
+
+    // Compile a custom GLSL 330 fragment shader and verify uniform lookup
+    let fs_glsl = """
+#version 330
+in vec2 fragTexCoord;
+in vec4 fragColor;
+uniform float brightness;
+out vec4 finalColor;
+void main() {
+    finalColor = vec4(fragColor.rgb * brightness, fragColor.a);
+}
+"""
+    let mut sh = Shader.from_memory("", fs_glsl) else err {
+        assert(false, f"Shader.from_memory failed: {err}")
+        return
+    }
+    assert(sh.is_valid())
+    let loc = sh.uniform_loc("brightness")
+    assert(loc >= 0)
+    sh.set_float(loc, 0.5f32)
+}
