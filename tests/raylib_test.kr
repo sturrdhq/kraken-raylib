@@ -221,6 +221,8 @@ fn dds(width: u32, height: u32, levels: u32, kind: Pixels, pixels: usize) -> [u8
     data.write_u32_le(84, kind.letters)
     data.write_u32_le(88, kind.bits)
     for i in 0..pixels { data.push((i % 251) as u8) }
+    // Otherwise the pixel that the test looks at would be fully transparent.
+    if kind.letters == DXT5 { data[128] = 255 }
     return data
 }
 
