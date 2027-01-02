@@ -3,17 +3,21 @@
 #endif
 #include "raylib_shim.h"
 
+#include <fcntl.h>
 #include <pthread.h>
 #include <raylib.h>
+#define RAYMATH_STATIC_INLINE
+#include <raymath.h>
 #include <rlgl.h>
 #include <stdarg.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
+#include <unistd.h>
 #if defined(__linux__)
 #include <sys/syscall.h>
-#include <unistd.h>
 #endif
 
 /* raylib works with `int` and doesn't check for overflow. With these limits, no size in bytes is over 1 GB. */
@@ -436,9 +440,87 @@ krl_image *krl_img_gen_checked(int64_t w, int64_t h, int64_t cx, int64_t cy, krl
     if (!is_image_size(w, h) || !has_room(w, h)) return NULL;
     return wrap_image(GenImageChecked((int)w, (int)h, between(cx, 1, MOST_SIDE), between(cy, 1, MOST_SIDE), to_col(c1), to_col(c2)));
 }
+static uint32_t u32_at(const unsigned char *p) { return p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
+
+/* How many bytes a level of a DDS file needs. */
+static int64_t level_bytes(int64_t w, int64_t h, int block, int bits) {
+    return block > 0 ? (w + 3) / 4 * ((h + 3) / 4) * block : w * h * bits / 8;
+}
+
+#define DDS_HEAD 128
+
+/* raylib believes every number in the head of a DDS file, and reads and writes behind its memory if they are wrong. So they
+ * are looked at here first, and the levels that raylib has no room for are left out. */
+static Image load_dds(const char *path) {
+    Image none = {0};
+    unsigned char head[DDS_HEAD];
+    FILE *file = fopen(path, "rb");
+    if (file == NULL) return nothing("the file can't be opened"), none;
+    unsigned char *data = NULL;
+    Image image = none;
+    const char *why = "this is no DDS file, or its head is wrong";
+    if (fread(head, 1, DDS_HEAD, file) != DDS_HEAD || memcmp(head, "DDS ", 4) != 0) goto done;
+    uint32_t h = u32_at(head + 12), w = u32_at(head + 16), levels = u32_at(head + 28);
+    uint32_t flags = u32_at(head + 80), code = u32_at(head + 84), bits = u32_at(head + 88), alpha = u32_at(head + 104);
+    /* The same questions in the same order as in raylib. */
+    int block = 0;
+    bool is_known = true;
+    if (bits == 16) is_known = flags == 0x40 || (flags == 0x41 && (alpha == 0x8000 || alpha == 0xf000));
+    else if (!(flags == 0x40 && bits == 24) && !(flags == 0x41 && bits == 32)) {
+        bool is_dxt = memcmp(head + 84, "DXT", 3) == 0 && (flags == 0x04 || flags == 0x05);
+        block = code >> 24 == '1' ? 8 : 16;
+        is_known = is_dxt && (code >> 24 == '1' || code >> 24 == '3' || code >> 24 == '5');
+    }
+    /* With 32 bits and smaller levels, raylib writes up to 3 bytes too far when it turns the colours round. */
+    if (block == 0 && bits == 32) levels = 1;
+    why = "raylib doesn't know this kind of DDS file";
+    if (!is_known) goto done;
+    why = NULL;
+    if (!is_image_size(w, h)) goto done;
+    int64_t first = level_bytes(w, h, block, (int)bits);
+    why = "the file ends before its last pixel";
+    if (first > INT32_MAX / 2 || fseek(file, 0, SEEK_END) != 0) goto done;
+    int64_t there = (int64_t)ftell(file) - DDS_HEAD;
+    if (there < first || fseek(file, DDS_HEAD, SEEK_SET) != 0) goto done;
+    why = "no memory left";
+    /* raylib takes up to twice the first level. What the file doesn't have is 0 then. */
+    int64_t room = DDS_HEAD + first * 2;
+    if ((data = calloc(1, (size_t)room)) == NULL) goto done;
+    why = "the file can't be read";
+    size_t wanted = (size_t)(there < first * 2 ? there : first * 2);
+    if (fread(data + DDS_HEAD, 1, wanted, file) != wanted) goto done;
+    memcpy(data, head, DDS_HEAD);
+    /* The size of the first level, which some programs leave at 0. */
+    for (int i = 0; i < 4 && block > 0; i++) data[20 + i] = (unsigned char)(first >> (8 * i));
+    int64_t most = first + first / 3, used = first, lw = w, lh = h;
+    int fits = 1;
+    while (fits < (int64_t)levels && (lw > 1 || lh > 1)) {
+        lw = lw > 1 ? lw / 2 : 1;
+        lh = lh > 1 ? lh / 2 : 1;
+        int64_t size = level_bytes(lw, lh, block, (int)bits);
+        if (used + size > most || used + size > there) break;
+        used += size;
+        fits++;
+    }
+    for (int i = 0; i < 4; i++) data[28 + i] = (unsigned char)((uint32_t)(levels > 1 ? 2 : 1) >> (8 * i));
+    why = NULL;
+    image = LoadImageFromMemory(".dds", data, (int)room);
+    if (image.data != NULL) image.mipmaps = fits;
+done:
+    if (why != NULL) nothing(why);
+    free(data);
+    fclose(file);
+    return image;
+}
+
+static Image load_image(const char *path) {
+    size_t n = strlen(path);
+    return n > 4 && strcasecmp(path + n - 4, ".dds") == 0 ? load_dds(path) : LoadImage(path);
+}
+
 krl_image *krl_img_load(const char *path) {
     forget_reason();
-    return wrap_image(LoadImage(path));
+    return wrap_image(load_image(path));
 }
 void krl_img_unload(krl_image *img) {
     UnloadImage(img->raw);
@@ -588,7 +670,7 @@ krl_texture *krl_tex_from_image(const krl_image *img) {
 krl_texture *krl_tex_load(const char *path) {
     forget_reason();
     if (!can_draw()) return NULL;
-    Image image = LoadImage(path);
+    Image image = load_image(path);
     if (image.data == NULL) return NULL;
     Texture2D raw = {0};
     if (is_texture_size(image.width, image.height)) raw = LoadTextureFromImage(image);
@@ -676,11 +758,32 @@ krl_model *krl_model_torus(float radius, float size, int64_t rad_seg, int64_t si
 }
 krl_model *krl_model_load(const char *path) {
     forget_reason();
-    return can_draw() ? wrap_model(LoadModel(path), true) : NULL;
+    if (!can_draw()) return NULL;
+    /* raylib changes the folder of the program for an .obj file, and doesn't always change it back after an error. */
+    int folder = open(".", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    Model model = LoadModel(path);
+    if (folder >= 0) {
+        if (fchdir(folder) != 0) add_reason("raylib has changed the folder of the program");
+        close(folder);
+    }
+    return wrap_model(model, true);
 }
 void krl_model_unload(krl_model *m) { close_part(&m->part); }
 krl_bbox krl_model_bbox(const krl_model *m) {
-    return m->part.is_there ? from_bbox(GetModelBoundingBox(m->raw)) : (krl_bbox){{0, 0, 0}, {0, 0, 0}};
+    BoundingBox all = {0};
+    if (!m->part.is_there) return from_bbox(all);
+    /* raylib's own function reads the first corner of a mesh that has none. */
+    bool is_first = true;
+    for (int i = 0; i < m->raw.meshCount; i++) {
+        if (m->raw.meshes[i].vertexCount < 1 || m->raw.meshes[i].vertices == NULL) continue;
+        BoundingBox one = GetMeshBoundingBox(m->raw.meshes[i]);
+        all.min = is_first ? one.min : Vector3Min(all.min, one.min);
+        all.max = is_first ? one.max : Vector3Max(all.max, one.max);
+        is_first = false;
+    }
+    all.min = Vector3Transform(all.min, m->raw.transform);
+    all.max = Vector3Transform(all.max, m->raw.transform);
+    return from_bbox(all);
 }
 int32_t krl_model_mesh_count(const krl_model *m) { return m->raw.meshCount; }
 void krl_model_draw(const krl_model *m, krl_vec3 pos, float scale, krl_color tint) {

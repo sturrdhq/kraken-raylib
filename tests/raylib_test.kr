@@ -203,6 +203,67 @@ test "a file that isn't there or is no image says why" {
     expect(&nowhere, "Failed to")
 }
 
+// What the head of a DDS file says about its pixels.
+struct Pixels {
+    flags: u32
+    letters: u32
+    bits: u32
+}
+
+fn dds(width: u32, height: u32, levels: u32, kind: Pixels, pixels: usize) -> [u8] {
+    let mut data: [u8] = []
+    for _ in 0..128 { data.push(0) }
+    for i, letter in "DDS ".bytes() { data[i] = letter }
+    data.write_u32_le(12, height)
+    data.write_u32_le(16, width)
+    data.write_u32_le(28, levels)
+    data.write_u32_le(80, kind.flags)
+    data.write_u32_le(84, kind.letters)
+    data.write_u32_le(88, kind.bits)
+    for i in 0..pixels { data.push((i % 251) as u8) }
+    return data
+}
+
+const DXT1: u32 = 0x31545844
+const DXT5: u32 = 0x35545844
+
+fn plain() -> Pixels { return Pixels(flags: 0x40, letters: 0, bits: 24) }
+
+fn packed(letters: u32) -> Pixels { return Pixels(flags: 4, letters: letters, bits: 0) }
+
+test "a DDS file with a wrong head is an error" {
+    raylib.set_quiet(true)
+    let dir = fs.make_temp_dir() else err {
+        assert(false, err)
+        return
+    }
+    let file = path.join(&dir, "x.dds")
+    for i, data in &[
+        dds(5, 3, 1, plain(), 45),
+        dds(5, 3, 1, plain(), 44),
+        dds(60000, 4000, 1, plain(), 45),
+        dds(0, 3, 1, plain(), 45),
+        dds(4294967295, 4294967295, 1, plain(), 45),
+        dds(5, 3, 4294967295, plain(), 45),
+        dds(8, 8, 1, packed(DXT1), 32),
+        dds(8, 8, 1, packed(DXT1), 31),
+        dds(8, 8, 1, packed(7), 400),
+        dds(8, 8, 1, Pixels(flags: 9, letters: 0, bits: 16), 400),
+        dds(8, 8, 1, Pixels(flags: 0x40, letters: 0, bits: 4294967295), 400),
+        dds(3, 1, 4, Pixels(flags: 0x41, letters: 0, bits: 32), 16),
+    ] {
+        fs.write_bytes(&file, data) else err { assert(false, err) }
+        let said = said_by_load(&file)
+        let want = [
+            "loaded 5", "ends before", "ends before", "1 to 65536", "1 to 65536", "loaded 5",
+            "load it as a texture", "ends before", "doesn't know this kind",
+            "doesn't know this kind", "doesn't know this kind", "loaded 3",
+        ][i]
+        assert(said.contains(want), f"{i}: {said}")
+    }
+    fs.remove_all(&dir) else _ {}
+}
+
 fn said_by_load(path: &str) -> str {
     let img = RlImage.load(path) else err { return err }
     return f"loaded {img.width()}"
@@ -463,4 +524,63 @@ test "a screenshot is saved where it should be, or says why not" {
     take_screenshot(&dir) else err { said = err }
     fs.remove_all(&dir) else _ {}
     assert(said.is_empty(), said)
+}
+
+fn draw_dds(file: &str) fails str {
+    let mut win = try open()
+    let mut target = try RenderTexture.new(64, 64)
+    for data in &[
+        dds(64, 64, 1, packed(DXT1), 2048),
+        dds(64, 64, 7, packed(DXT1), 2048 + 512 + 128 + 32 + 8 + 8 + 8),
+        dds(64, 64, 7, packed(DXT5), 4096),
+        dds(6, 6, 3, packed(DXT5), 64 + 16 + 16),
+        dds(64, 32, 4294967295, plain(), 64 * 32 * 3),
+    ] {
+        try fs.write_bytes(file, data)
+        let tex = try Texture.load(file)
+        assert(tex.width() == 64 || tex.width() == 6)
+        win.draw_to_texture(&mut target, |g| {
+            g.clear(Color.rgba(9u8, 9u8, 9u8, 255u8))
+            g.texture(&tex, 0, 0, raylib.white())
+        })
+        let shot = try target.read_image()
+        assert(!same(&try pixel(&shot, 2, 2), &[9u8, 9u8, 9u8, 255u8]), "nothing was drawn")
+    }
+    try fs.write_bytes(file, &dds(64, 64, 7, packed(DXT1), 2047))
+    let _ = Texture.load(file) else err {
+        expect(&err, "ends before")
+        return
+    }
+    assert(false, "it loaded")
+}
+
+test "a DDS file as a texture, with and without its smaller copies" {
+    let dir = fs.make_temp_dir() else err {
+        assert(false, err)
+        return
+    }
+    let mut said = str("")
+    draw_dds(&path.join(&dir, "x.dds")) else err { said = err }
+    fs.remove_all(&dir) else _ {}
+    assert(said == "", said)
+}
+
+test "a model that can't be read leaves the program in its folder" {
+    let dir = fs.make_temp_dir() else err {
+        assert(false, err)
+        return
+    }
+    let mut win = open() else err {
+        assert(false, err)
+        return
+    }
+    let before = fs.real_path(".") else err { err }
+    let file = path.join(&dir, "x.obj")
+    for text in &["", "nothing", "v 0 0", "f 1 2 3\n", "mtllib no.mtl\nusemtl red\n"] {
+        fs.write_file(&file, text) else err { assert(false, err) }
+        if let _ = Model.load(&file) {} else _ {}
+        assert((fs.real_path(".") else err { err }) == before, text)
+    }
+    win.draw(|_g| {})
+    fs.remove_all(&dir) else _ {}
 }
