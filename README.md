@@ -1,6 +1,6 @@
 # raylib
 
-raylib 6.2 wrapper for Kraken — 2D shapes and sprites, 3D cameras and primitives, procedural and loaded 3D models, custom GLSL shaders, offscreen GPU `RenderTexture` targets, CPU `RlImage` tools, 2D/3D collisions and raycasting, and keyboard/mouse/gamepad input.
+raylib for Kraken — 2D shapes and sprites, 3D cameras and primitives, procedural and loaded 3D models, custom GLSL shaders, offscreen GPU `RenderTexture` targets, CPU `RlImage` tools, 2D/3D collisions and raycasting, and keyboard/mouse/gamepad input.
 
 ## Add to a project
 
@@ -71,11 +71,20 @@ fn main() fails str {
 }
 ```
 
+## Good to know
+
+- There is one window at a time, and only the main task can use it. The compiler refuses to give it to another task.
+- A mistake is an error with its reason, such as a missing file, a shader that doesn't compile, or a screen that is off. Only what is drawn with senseless numbers just isn't there.
+- Textures, models and shaders can be closed in any order, also after the window.
+- raylib reads pictures and models with C code that isn't made for hostile files. Only load files that you trust.
+
 ## Run the tests
 
 ```sh
 kraken test
 ```
+
+They open hidden windows, so they need a screen that is on. On Linux without a screen: `xvfb-run -a kraken test`.
 
 ## License
 

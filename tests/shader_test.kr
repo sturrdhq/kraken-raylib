@@ -1,0 +1,96 @@
+import "raylib"
+import { FLAG_WINDOW_HIDDEN, RenderTexture, Shader, Window } from "raylib"
+import "std/fs"
+import "std/path"
+
+// These need a real graphics card (or a program that stands in for one). raylib's own software drawing has no shaders.
+
+const HALF: &str = """
+#version 330
+in vec4 fragColor;
+uniform float brightness;
+out vec4 finalColor;
+void main() { finalColor = vec4(fragColor.rgb * brightness, 1.0); }
+"""
+const GREEN: &str = """
+#version 330
+out vec4 finalColor;
+void main() { finalColor = vec4(0.0, 1.0, 0.0, 1.0); }
+"""
+// Each half is fine, but together they don't fit: raylib's own vertex shader gives a vec4.
+const OTHER_TYPE: &str = """
+#version 330
+in mat2 fragColor;
+out vec4 finalColor;
+void main() { finalColor = vec4(fragColor[0], fragColor[1]); }
+"""
+
+fn open() -> Window fails str {
+    raylib.set_quiet(true)
+    return try raylib.window_with(64, 64, "Hidden", FLAG_WINDOW_HIDDEN)
+}
+
+fn use_shaders(dir: &str) fails str {
+    let mut win = try open()
+    let mut target = try RenderTexture.new(64, 64)
+    let file = path.join(dir, "half.fs")
+    try fs.write_file(&file, HALF)
+    let mut half = try Shader.load("", &file)
+    let green = try Shader.from_memory("", GREEN)
+    assert(half.is_valid() && half.uniform_loc("no such name") == -1)
+    let at = half.uniform_loc("brightness")
+    assert(at >= 0)
+    half.set_float(at, 0.5f32)
+    half.set_float(-1, 9.0f32)
+    half.set_float(int.max, 9.0f32)
+    win.draw_to_texture(&mut target, |g| {
+        g.clear(raylib.black())
+        g.with_shader(&half, |g| {
+            g.with_shader(&green, |g| { g.rect(0.0f32, 0.0f32, 10.0f32, 10.0f32, raylib.white()) })
+            // The shader around it is in use again.
+            g.rect(20.0f32, 0.0f32, 10.0f32, 10.0f32, raylib.white())
+        })
+        g.rect(40.0f32, 0.0f32, 10.0f32, 10.0f32, raylib.white())
+    })
+    let rgba = try (try target.read_image()).to_rgba()
+    let line = 5 * 64 * 4
+    assert(rgba[line + 5 * 4] == 0u8 && rgba[line + 5 * 4 + 1] == 255u8, "the shader inside")
+    assert(rgba[line + 25 * 4] > 120u8 && rgba[line + 25 * 4] < 135u8, "the shader around it")
+    assert(rgba[line + 45 * 4] == 255u8, "no shader")
+}
+
+test "a shader, and one inside of another" {
+    let dir = fs.make_temp_dir() else err {
+        assert(false, err)
+        return
+    }
+    let mut said = str("")
+    use_shaders(&dir) else err { said = err }
+    fs.remove_all(&dir) else _ {}
+    assert(said.is_empty(), said)
+}
+
+fn said_by(vs: &str, fs: &str) -> str {
+    let shader = Shader.from_memory(vs, fs) else err { return err }
+    return f"valid: {shader.is_valid()}"
+}
+
+fn wrong_shaders() fails str {
+    let win = try open()
+    assert(win.width() > 0)
+    for wrong in ["this is no shader", OTHER_TYPE] {
+        let said = said_by("", wrong)
+        assert(said.starts_with("can't use the shader: "), said)
+        assert(said.contains("rror") || said.contains("ailed"), said)
+    }
+    assert(said_by("", "").contains("both texts are empty"))
+    if let _ = Shader.load("", "/no/such/file.fs") {
+        assert(false, "it loaded")
+    } else err {
+        assert(err.contains("/no/such/file.fs"), err)
+    }
+}
+
+test "a wrong shader says why, and isn't replaced in silence" {
+    wrong_shaders() else err { assert(false, err) }
+}

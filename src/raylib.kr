@@ -1,4 +1,5 @@
 import "std/c"
+import "std/fs"
 
 extern "C" from "raylib_shim.h" {
     struct krl_image
@@ -6,6 +7,7 @@ extern "C" from "raylib_shim.h" {
     struct krl_render_texture
     struct krl_model
     struct krl_shader
+    struct krl_window
 
     struct krl_vec2 { x: f32, y: f32 }
     struct krl_vec3 { x: f32, y: f32, z: f32 }
@@ -13,67 +15,56 @@ extern "C" from "raylib_shim.h" {
     struct krl_color { r: u8, g: u8, b: u8, a: u8 }
     struct krl_bbox { min: krl_vec3, max: krl_vec3 }
     struct krl_ray_hit { hit: bool, distance: f32, point: krl_vec3, normal: krl_vec3 }
+    struct krl_camera_2d { on: bool, offset: krl_vec2, target: krl_vec2, rotation: f32, zoom: f32 }
 
     fn krl_version() -> *u8
-    fn krl_set_log_level(level: i32)
-    fn krl_set_config_flags(flags: u32)
-    fn krl_init_window(width: i32, height: i32, title: *u8)
-    fn krl_close_window()
+    fn krl_reason() -> *u8
+    fn krl_set_quiet(quiet: bool)
+    fn krl_open_window(width: int, height: int, title: *u8, flags: u32) -> *mut krl_window?
+    fn krl_close_window(win: *mut krl_window)
     fn krl_window_should_close() -> bool
-    fn krl_is_window_ready() -> bool
     fn krl_screen_width() -> i32
     fn krl_screen_height() -> i32
     fn krl_set_window_title(title: *u8)
-    fn krl_set_window_size(w: i32, h: i32)
-    fn krl_set_target_fps(fps: i32)
+    fn krl_set_window_size(w: int, h: int) -> bool
+    fn krl_set_target_fps(fps: int)
     fn krl_get_fps() -> i32
     fn krl_get_frame_time() -> f32
     fn krl_get_time() -> f64
-    fn krl_take_screenshot(path: *u8)
-
+    fn krl_take_screenshot(path: *u8) -> bool
     fn krl_begin_drawing()
     fn krl_end_drawing()
     fn krl_clear_background(c: krl_color)
-    fn krl_begin_mode_2d(offset: krl_vec2, target: krl_vec2, rotation: f32, zoom: f32)
-    fn krl_end_mode_2d()
+    fn krl_begin_mode_2d(next: krl_camera_2d) -> krl_camera_2d
+    fn krl_end_mode_2d(before: krl_camera_2d)
     fn krl_begin_mode_3d(pos: krl_vec3, target: krl_vec3, up: krl_vec3, fovy: f32, projection: i32)
     fn krl_end_mode_3d()
-    fn krl_begin_texture_mode(rt: *mut krl_render_texture)
+    fn krl_begin_texture_mode(rt: *mut krl_render_texture) -> bool
     fn krl_end_texture_mode()
-    fn krl_begin_shader_mode(sh: *mut krl_shader)
-    fn krl_end_shader_mode()
-
+    fn krl_begin_shader_mode(next: *mut krl_shader) -> *mut krl_shader?
+    fn krl_end_shader_mode(before: *mut krl_shader?)
     fn krl_draw_rect(x: f32, y: f32, w: f32, h: f32, c: krl_color)
     fn krl_draw_rect_lines(x: f32, y: f32, w: f32, h: f32, thick: f32, c: krl_color)
-    fn krl_draw_rect_rounded(
-        x: f32,
-        y: f32,
-        w: f32,
-        h: f32,
-        roundness: f32,
-        segments: i32,
-        c: krl_color,
-    )
+    fn krl_draw_rect_rounded(x: f32, y: f32, w: f32, h: f32, roundness: f32, c: krl_color)
     fn krl_draw_circle(cx: f32, cy: f32, radius: f32, c: krl_color)
     fn krl_draw_circle_lines(cx: f32, cy: f32, radius: f32, c: krl_color)
     fn krl_draw_line(x1: f32, y1: f32, x2: f32, y2: f32, thick: f32, c: krl_color)
     fn krl_draw_triangle(v1: krl_vec2, v2: krl_vec2, v3: krl_vec2, c: krl_color)
-    fn krl_draw_poly(center: krl_vec2, sides: i32, radius: f32, rotation: f32, c: krl_color)
-    fn krl_draw_text(text: *u8, x: i32, y: i32, font_size: i32, c: krl_color)
-    fn krl_measure_text(text: *u8, font_size: i32) -> i32
-    fn krl_draw_fps(x: i32, y: i32)
-
-    fn krl_draw_grid(slices: i32, spacing: f32)
+    fn krl_draw_poly(center: krl_vec2, sides: int, radius: f32, rotation: f32, c: krl_color)
+    fn krl_draw_text(text: *u8, x: int, y: int, font_size: int, c: krl_color)
+    fn krl_measure_text(text: *u8, font_size: int) -> i32
+    fn krl_draw_fps(x: int, y: int)
+    fn krl_draw_grid(slices: int, spacing: f32)
     fn krl_draw_cube(pos: krl_vec3, w: f32, h: f32, l: f32, c: krl_color)
     fn krl_draw_cube_wires(pos: krl_vec3, w: f32, h: f32, l: f32, c: krl_color)
     fn krl_draw_sphere(center: krl_vec3, radius: f32, c: krl_color)
-    fn krl_draw_sphere_wires(center: krl_vec3, radius: f32, rings: i32, slices: i32, c: krl_color)
+    fn krl_draw_sphere_wires(center: krl_vec3, radius: f32, rings: int, slices: int, c: krl_color)
     fn krl_draw_cylinder(
         pos: krl_vec3,
         r_top: f32,
         r_bot: f32,
         height: f32,
-        slices: i32,
+        slices: int,
         c: krl_color,
     )
     fn krl_draw_cylinder_wires(
@@ -81,24 +72,22 @@ extern "C" from "raylib_shim.h" {
         r_top: f32,
         r_bot: f32,
         height: f32,
-        slices: i32,
+        slices: int,
         c: krl_color,
     )
     fn krl_draw_plane(center: krl_vec3, size: krl_vec2, c: krl_color)
     fn krl_draw_line_3d(start: krl_vec3, end: krl_vec3, c: krl_color)
     fn krl_draw_point_3d(pos: krl_vec3, c: krl_color)
     fn krl_draw_bounding_box(box: krl_bbox, c: krl_color)
-
-    fn krl_is_key_down(key: i32) -> bool
-    fn krl_is_key_pressed(key: i32) -> bool
-    fn krl_is_key_released(key: i32) -> bool
-    fn krl_is_mouse_down(btn: i32) -> bool
-    fn krl_is_mouse_pressed(btn: i32) -> bool
+    fn krl_is_key_down(key: int) -> bool
+    fn krl_is_key_pressed(key: int) -> bool
+    fn krl_is_key_released(key: int) -> bool
+    fn krl_is_mouse_down(btn: int) -> bool
+    fn krl_is_mouse_pressed(btn: int) -> bool
     fn krl_mouse_position() -> krl_vec2
     fn krl_mouse_delta() -> krl_vec2
     fn krl_mouse_wheel() -> f32
-    fn krl_is_gamepad_available(gamepad: i32) -> bool
-
+    fn krl_is_gamepad_available(gamepad: int) -> bool
     fn krl_check_recs(a: krl_rect, b: krl_rect) -> bool
     fn krl_check_circles(c1: krl_vec2, r1: f32, c2: krl_vec2, r2: f32) -> bool
     fn krl_check_circle_rec(center: krl_vec2, radius: f32, rec: krl_rect) -> bool
@@ -109,14 +98,13 @@ extern "C" from "raylib_shim.h" {
     fn krl_check_box_sphere(box: krl_bbox, center: krl_vec3, radius: f32) -> bool
     fn krl_ray_sphere(origin: krl_vec3, dir: krl_vec3, center: krl_vec3, radius: f32) -> krl_ray_hit
     fn krl_ray_box(origin: krl_vec3, dir: krl_vec3, box: krl_bbox) -> krl_ray_hit
-
-    fn krl_img_gen_color(w: i32, h: i32, c: krl_color) -> *mut krl_image?
-    fn krl_img_gen_gradient_v(w: i32, h: i32, top: krl_color, bottom: krl_color) -> *mut krl_image?
+    fn krl_img_gen_color(w: int, h: int, c: krl_color) -> *mut krl_image?
+    fn krl_img_gen_gradient_v(w: int, h: int, top: krl_color, bottom: krl_color) -> *mut krl_image?
     fn krl_img_gen_checked(
-        w: i32,
-        h: i32,
-        cx: i32,
-        cy: i32,
+        w: int,
+        h: int,
+        cx: int,
+        cy: int,
         c1: krl_color,
         c2: krl_color,
     ) -> *mut krl_image?
@@ -125,21 +113,20 @@ extern "C" from "raylib_shim.h" {
     fn krl_img_width(img: *mut krl_image) -> i32
     fn krl_img_height(img: *mut krl_image) -> i32
     fn krl_img_export(img: *mut krl_image, path: *u8) -> bool
-    fn krl_img_resize(img: *mut krl_image, w: i32, h: i32)
-    fn krl_img_crop(img: *mut krl_image, r: krl_rect)
+    fn krl_img_resize(img: *mut krl_image, w: int, h: int) -> bool
+    fn krl_img_crop(img: *mut krl_image, r: krl_rect) -> bool
     fn krl_img_flip_v(img: *mut krl_image)
     fn krl_img_flip_h(img: *mut krl_image)
-    fn krl_img_draw_rect(img: *mut krl_image, x: i32, y: i32, w: i32, h: i32, c: krl_color)
-    fn krl_img_draw_circle(img: *mut krl_image, cx: i32, cy: i32, r: i32, c: krl_color)
-    fn krl_img_to_rgba(img: *mut krl_image, out_len: *mut usize) -> *mut u8?
-    fn krl_free_bytes(ptr: *mut u8?)
-
+    fn krl_img_draw_rect(img: *mut krl_image, x: int, y: int, w: int, h: int, c: krl_color)
+    fn krl_img_draw_circle(img: *mut krl_image, cx: int, cy: int, r: int, c: krl_color)
+    fn krl_img_rgba(img: *mut krl_image, len: *mut usize, is_new: *mut bool) -> *u8?
+    fn krl_free_rgba(pixels: *u8)
     fn krl_tex_from_image(img: *mut krl_image) -> *mut krl_texture?
     fn krl_tex_load(path: *u8) -> *mut krl_texture?
     fn krl_tex_unload(tex: *mut krl_texture)
     fn krl_tex_width(tex: *mut krl_texture) -> i32
     fn krl_tex_height(tex: *mut krl_texture) -> i32
-    fn krl_tex_draw(tex: *mut krl_texture, x: i32, y: i32, tint: krl_color)
+    fn krl_tex_draw(tex: *mut krl_texture, x: int, y: int, tint: krl_color)
     fn krl_tex_draw_pro(
         tex: *mut krl_texture,
         src: krl_rect,
@@ -148,18 +135,17 @@ extern "C" from "raylib_shim.h" {
         rotation: f32,
         tint: krl_color,
     )
-
-    fn krl_rt_load(w: i32, h: i32) -> *mut krl_render_texture?
+    fn krl_rt_load(w: int, h: int) -> *mut krl_render_texture?
     fn krl_rt_unload(rt: *mut krl_render_texture)
     fn krl_rt_width(rt: *mut krl_render_texture) -> i32
     fn krl_rt_height(rt: *mut krl_render_texture) -> i32
     fn krl_rt_read_image(rt: *mut krl_render_texture) -> *mut krl_image?
-
+    fn krl_rt_draw(rt: *mut krl_render_texture, x: int, y: int, tint: krl_color)
     fn krl_model_cube(w: f32, h: f32, l: f32) -> *mut krl_model?
-    fn krl_model_sphere(radius: f32, rings: i32, slices: i32) -> *mut krl_model?
-    fn krl_model_cylinder(radius: f32, height: f32, slices: i32) -> *mut krl_model?
+    fn krl_model_sphere(radius: f32, rings: int, slices: int) -> *mut krl_model?
+    fn krl_model_cylinder(radius: f32, height: f32, slices: int) -> *mut krl_model?
     fn krl_model_plane(w: f32, l: f32) -> *mut krl_model?
-    fn krl_model_torus(radius: f32, size: f32, rad_seg: i32, sides: i32) -> *mut krl_model?
+    fn krl_model_torus(radius: f32, size: f32, rad_seg: int, sides: int) -> *mut krl_model?
     fn krl_model_load(path: *u8) -> *mut krl_model?
     fn krl_model_unload(m: *mut krl_model)
     fn krl_model_bbox(m: *mut krl_model) -> krl_bbox
@@ -174,16 +160,31 @@ extern "C" from "raylib_shim.h" {
         scale: krl_vec3,
         tint: krl_color,
     )
-
     fn krl_shader_from_memory(vs_code: *u8, fs_code: *u8) -> *mut krl_shader?
-    fn krl_shader_load(vs_path: *u8, fs_path: *u8) -> *mut krl_shader?
     fn krl_shader_unload(sh: *mut krl_shader)
     fn krl_shader_is_valid(sh: *mut krl_shader) -> bool
     fn krl_shader_loc(sh: *mut krl_shader, name: *u8) -> i32
-    fn krl_shader_set_float(sh: *mut krl_shader, loc: i32, val: f32)
-    fn krl_shader_set_int(sh: *mut krl_shader, loc: i32, val: i32)
-    fn krl_shader_set_vec2(sh: *mut krl_shader, loc: i32, val: krl_vec2)
-    fn krl_shader_set_vec3(sh: *mut krl_shader, loc: i32, val: krl_vec3)
+    fn krl_shader_set_float(sh: *mut krl_shader, loc: int, val: f32)
+    fn krl_shader_set_int(sh: *mut krl_shader, loc: int, val: int)
+    fn krl_shader_set_vec2(sh: *mut krl_shader, loc: int, val: krl_vec2)
+    fn krl_shader_set_vec3(sh: *mut krl_shader, loc: int, val: krl_vec3)
+}
+
+// Why the last call to raylib failed.
+fn reason() -> str {
+    let said = c.read_text(krl_reason()) else str("")
+    return said.is_empty() ? str("raylib didn't say why") : said
+}
+
+// C texts end at the first NUL. raylib's font shows a ? for a letter it doesn't have, so a NUL does too.
+fn c_shown(text: &str) -> [u8] {
+    if let bytes = c.text(text) { return bytes }
+    return c.text(&text.replace("\0", "?")) else [0u8]
+}
+
+fn shader_text(path: &str) -> str fails str {
+    if path.is_empty() { return str("") }
+    return fs.read_file(path) else err { fail f"can't read the shader '{path}': {err}" }
 }
 
 fn c_v2(v: &Vec2) -> krl_vec2 { return krl_vec2(x: v.x, y: v.y) }
@@ -206,7 +207,10 @@ fn from_cbbox(b: krl_bbox) -> BoundingBox {
     return BoundingBox(min: from_cv3(b.min), max: from_cv3(b.max))
 }
 
-/// Active raylib window handle. Automatically calls `CloseWindow()` when dropped.
+/// The window. It closes by itself at the end of its block.
+///
+/// There can only be one at a time, and only the main task can use it. Textures, render textures, models and shaders
+/// need it. When it closes, they are gone from the graphics card. What is left of them draws nothing.
 ///
 /// ```kraken
 /// import "raylib"
@@ -230,12 +234,10 @@ fn from_cbbox(b: krl_bbox) -> BoundingBox {
 /// }
 /// ```
 pub struct Window {
-    open: bool
+    raw: *mut krl_window
 
     auto fn close(self) {
-        if self.open {
-            krl_close_window()
-        }
+        krl_close_window(self.raw)
     }
 
     /// Returns `true` when the user pressed Escape or clicked the window close button.
@@ -255,19 +257,17 @@ pub struct Window {
 
     /// Sets the target frames per second (such as `60`).
     pub fn set_target_fps(&mut self, fps: int) {
-        krl_set_target_fps(fps as i32)
+        krl_set_target_fps(fps)
     }
 
     /// Changes the window title.
     pub fn set_title(&mut self, title: &str) {
-        if let ct = c.text(title) {
-            krl_set_window_title(&ct)
-        }
+        krl_set_window_title(&c_shown(title))
     }
 
-    /// Resizes the window to `width x height`.
-    pub fn set_size(&mut self, width: int, height: int) {
-        krl_set_window_size(width as i32, height as i32)
+    /// Changes the size of the window. Both sides have to be between 1 and 16384.
+    pub fn set_size(&mut self, width: int, height: int) fails str {
+        if !krl_set_window_size(width, height) { fail reason() }
     }
 
     /// Current measured FPS.
@@ -285,25 +285,25 @@ pub struct Window {
         return krl_get_time()
     }
 
-    /// Saves a PNG screenshot of the current frame to `path`.
-    pub fn screenshot(&self, path: &str) {
-        if let cp = c.text(path) {
-            krl_take_screenshot(&cp)
-        }
+    /// Saves what the last `draw` has drawn. The end of the name decides the format: `.png`, `.bmp`, `.tga`, `.jpg`
+    /// or `.qoi`.
+    pub fn screenshot(&self, path: &str) fails str {
+        let cp = c.text(path) else { fail str("the path has a NUL byte in it") }
+        if !krl_take_screenshot(&cp) { fail f"can't save the screenshot '{path}': {reason()}" }
     }
 
     /// Runs `body` inside `BeginDrawing()` / `EndDrawing()` to render one frame to the window.
     pub fn draw(&mut self, body: &mut fn(&mut Draw2D)) {
         krl_begin_drawing()
-        let mut g = Draw2D(active: true)
+        let mut g = Draw2D(raw: self.raw)
         body(&mut g)
         krl_end_drawing()
     }
 
     /// Runs `body` rendering into an offscreen GPU `RenderTexture` framebuffer.
     pub fn draw_to_texture(&mut self, target: &mut RenderTexture, body: &mut fn(&mut Draw2D)) {
-        krl_begin_texture_mode(target.raw)
-        let mut g = Draw2D(active: true)
+        if !krl_begin_texture_mode(target.raw) { return }
+        let mut g = Draw2D(raw: self.raw)
         body(&mut g)
         krl_end_texture_mode()
     }
@@ -311,7 +311,8 @@ pub struct Window {
 
 /// 2D drawing context active inside `win.draw(...)` or `win.draw_to_texture(...)`.
 pub struct Draw2D {
-    active: bool
+    // Nobody reads it. It keeps this value in the main task, like everything with a C pointer.
+    raw: *mut krl_window
 
     /// Clears the active framebuffer with `color`.
     pub fn clear(&mut self, color: Color) {
@@ -330,7 +331,7 @@ pub struct Draw2D {
 
     /// Draws a filled rounded rectangle (`roundness` in `0.0..1.0`).
     pub fn rect_rounded(&mut self, x: f32, y: f32, w: f32, h: f32, roundness: f32, color: Color) {
-        krl_draw_rect_rounded(x, y, w, h, roundness, 8i32, c_col(&color))
+        krl_draw_rect_rounded(x, y, w, h, roundness, c_col(&color))
     }
 
     /// Draws a filled circle at `(cx, cy)`.
@@ -355,24 +356,27 @@ pub struct Draw2D {
 
     /// Draws a filled regular polygon with `sides` edges.
     pub fn poly(&mut self, center: Vec2, sides: int, radius: f32, rotation_deg: f32, color: Color) {
-        krl_draw_poly(c_v2(&center), sides as i32, radius, rotation_deg, c_col(&color))
+        krl_draw_poly(c_v2(&center), sides, radius, rotation_deg, c_col(&color))
     }
 
     /// Draws text using raylib's built-in bitmap font.
     pub fn text(&mut self, text: &str, x: int, y: int, font_size: int, color: Color) {
-        if let ct = c.text(text) {
-            krl_draw_text(&ct, x as i32, y as i32, font_size as i32, c_col(&color))
-        }
+        krl_draw_text(&c_shown(text), x, y, font_size, c_col(&color))
     }
 
     /// Draws the live FPS counter at `(x, y)`.
     pub fn fps(&mut self, x: int, y: int) {
-        krl_draw_fps(x as i32, y as i32)
+        krl_draw_fps(x, y)
     }
 
     /// Draws a GPU `Texture` at `(x, y)` tinted by `tint` (use `raylib.white()` for untinted).
     pub fn texture(&mut self, tex: &Texture, x: int, y: int, tint: Color) {
-        krl_tex_draw(tex.raw, x as i32, y as i32, c_col(&tint))
+        krl_tex_draw(tex.raw, x, y, c_col(&tint))
+    }
+
+    /// Draws what `Window.draw_to_texture` has drawn, with its top left corner at `(x, y)`.
+    pub fn render_texture(&mut self, from: &RenderTexture, x: int, y: int, tint: Color) {
+        krl_rt_draw(from.raw, x, y, c_col(&tint))
     }
 
     /// Draws a sub-rectangle `src` of `tex` into `dst` with rotation around `origin`.
@@ -397,10 +401,16 @@ pub struct Draw2D {
 
     /// Enters a 2D camera transform for the duration of `body`.
     pub fn mode_2d(&mut self, cam: &Camera2D, body: &mut fn(&mut Draw2D)) {
-        krl_begin_mode_2d(c_v2(&cam.offset), c_v2(&cam.target), cam.rotation, cam.zoom)
-        let mut inner = Draw2D(active: true)
+        let before = krl_begin_mode_2d(krl_camera_2d(
+            on: true,
+            offset: c_v2(&cam.offset),
+            target: c_v2(&cam.target),
+            rotation: cam.rotation,
+            zoom: cam.zoom,
+        ))
+        let mut inner = Draw2D(raw: self.raw)
         body(&mut inner)
-        krl_end_mode_2d()
+        krl_end_mode_2d(before)
     }
 
     /// Enters a 3D camera pass for the duration of `body`.
@@ -410,27 +420,27 @@ pub struct Draw2D {
             Orthographic { 1i32 }
         }
         krl_begin_mode_3d(c_v3(&cam.position), c_v3(&cam.target), c_v3(&cam.up), cam.fovy, proj)
-        let mut g3 = Draw3D(active: true)
+        let mut g3 = Draw3D(raw: self.raw)
         body(&mut g3)
         krl_end_mode_3d()
     }
 
     /// Applies a custom GPU `Shader` for the duration of `body`.
     pub fn with_shader(&mut self, shader: &Shader, body: &mut fn(&mut Draw2D)) {
-        krl_begin_shader_mode(shader.raw)
-        let mut inner = Draw2D(active: true)
+        let before = krl_begin_shader_mode(shader.raw)
+        let mut inner = Draw2D(raw: self.raw)
         body(&mut inner)
-        krl_end_shader_mode()
+        krl_end_shader_mode(before)
     }
 }
 
 /// 3D drawing context active inside `g.mode_3d(&cam, |g3| ...)`.
 pub struct Draw3D {
-    active: bool
+    raw: *mut krl_window
 
     /// Draws an XZ reference grid centered at the origin.
     pub fn grid(&mut self, slices: int, spacing: f32) {
-        krl_draw_grid(slices as i32, spacing)
+        krl_draw_grid(slices, spacing)
     }
 
     /// Draws a solid 3D box at `pos`.
@@ -457,7 +467,7 @@ pub struct Draw3D {
         slices: int,
         color: Color,
     ) {
-        krl_draw_sphere_wires(c_v3(&center), radius, rings as i32, slices as i32, c_col(&color))
+        krl_draw_sphere_wires(c_v3(&center), radius, rings, slices, c_col(&color))
     }
 
     /// Draws a solid 3D cylinder (or cone if `radius_top == 0.0`).
@@ -470,14 +480,7 @@ pub struct Draw3D {
         slices: int,
         color: Color,
     ) {
-        krl_draw_cylinder(
-            c_v3(&pos),
-            radius_top,
-            radius_bottom,
-            height,
-            slices as i32,
-            c_col(&color),
-        )
+        krl_draw_cylinder(c_v3(&pos), radius_top, radius_bottom, height, slices, c_col(&color))
     }
 
     /// Draws a wireframe 3D cylinder.
@@ -495,7 +498,7 @@ pub struct Draw3D {
             radius_top,
             radius_bottom,
             height,
-            slices as i32,
+            slices,
             c_col(&color),
         )
     }
@@ -551,7 +554,9 @@ pub struct Draw3D {
     }
 }
 
-/// CPU-side raylib image (works even without an open window). Automatically unloaded on drop.
+/// An image in normal memory. It needs no window.
+///
+/// It has 1 to 65536 pixels on each side, and at most 268 million in all.
 pub struct RlImage {
     raw: *mut krl_image
 
@@ -561,21 +566,16 @@ pub struct RlImage {
 
     /// Generates a solid-color CPU image.
     pub fn solid(width: int, height: int, color: Color) -> RlImage fails str {
-        let raw = krl_img_gen_color(width as i32, height as i32, c_col(&color)) else {
-            fail str("failed to generate raylib image")
+        let raw = krl_img_gen_color(width, height, c_col(&color)) else {
+            fail f"can't make the image: {reason()}"
         }
         return RlImage(raw: raw)
     }
 
     /// Generates a vertical linear gradient CPU image.
     pub fn gradient_v(width: int, height: int, top: Color, bottom: Color) -> RlImage fails str {
-        let raw = krl_img_gen_gradient_v(
-            width as i32,
-            height as i32,
-            c_col(&top),
-            c_col(&bottom),
-        ) else {
-            fail str("failed to generate gradient image")
+        let raw = krl_img_gen_gradient_v(width, height, c_col(&top), c_col(&bottom)) else {
+            fail f"can't make the image: {reason()}"
         }
         return RlImage(raw: raw)
     }
@@ -590,23 +590,23 @@ pub struct RlImage {
         c2: Color,
     ) -> RlImage fails str {
         let raw = krl_img_gen_checked(
-            width as i32,
-            height as i32,
-            checks_x as i32,
-            checks_y as i32,
+            width,
+            height,
+            checks_x,
+            checks_y,
             c_col(&c1),
             c_col(&c2),
         ) else {
-            fail str("failed to generate checkerboard image")
+            fail f"can't make the image: {reason()}"
         }
         return RlImage(raw: raw)
     }
 
-    /// Loads a PNG, BMP, TGA, or JPG image from disk into CPU memory.
+    /// Loads a picture, such as a `.png`, `.bmp`, `.tga`, `.jpg` or `.qoi`. The end of the name decides how it is read.
     pub fn load(path: &str) -> RlImage fails str {
-        let cp = c.text(path) else { fail str("path contains NUL byte") }
+        let cp = c.text(path) else { fail str("the path has a NUL byte in it") }
         let raw = krl_img_load(&cp) else {
-            fail f"failed to load image '{path}'"
+            fail f"can't load the image '{path}': {reason()}"
         }
         return RlImage(raw: raw)
     }
@@ -617,21 +617,23 @@ pub struct RlImage {
     /// Image height in pixels.
     pub fn height(&self) -> int { return krl_img_height(self.raw) as int }
 
-    /// Exports this CPU image to disk (PNG, BMP, TGA, or RAW).
+    /// Saves the image as `.png`, `.bmp`, `.tga`, `.jpg`, `.qoi` or `.raw`. The end of the name decides.
     pub fn export(&self, path: &str) fails str {
-        let cp = c.text(path) else { fail str("path contains NUL byte") }
+        let cp = c.text(path) else { fail str("the path has a NUL byte in it") }
         if !krl_img_export(self.raw, &cp) {
-            fail f"failed to export image '{path}'"
+            fail f"can't save the image '{path}': {reason()}"
         }
     }
 
     /// Resizes this image in place.
-    pub fn resize(&mut self, width: int, height: int) {
-        krl_img_resize(self.raw, width as i32, height as i32)
+    pub fn resize(&mut self, width: int, height: int) fails str {
+        if !krl_img_resize(self.raw, width, height) { fail reason() }
     }
 
-    /// Crops this image in place.
-    pub fn crop(&mut self, rect: Rect) { krl_img_crop(self.raw, c_rect(&rect)) }
+    /// Keeps only this part of the image. What lies outside of the image is left out.
+    pub fn crop(&mut self, rect: Rect) fails str {
+        if !krl_img_crop(self.raw, c_rect(&rect)) { fail reason() }
+    }
 
     /// Flips this image vertically in place.
     pub fn flip_v(&mut self) { krl_img_flip_v(self.raw) }
@@ -641,35 +643,37 @@ pub struct RlImage {
 
     /// Draws a filled rectangle directly onto this CPU image.
     pub fn draw_rect(&mut self, x: int, y: int, w: int, h: int, color: Color) {
-        krl_img_draw_rect(self.raw, x as i32, y as i32, w as i32, h as i32, c_col(&color))
+        krl_img_draw_rect(self.raw, x, y, w, h, c_col(&color))
     }
 
-    /// Draws a filled circle directly onto this CPU image.
+    /// Draws a filled circle directly onto this CPU image. With a number over a million, it draws nothing.
     pub fn draw_circle(&mut self, cx: int, cy: int, radius: int, color: Color) {
-        krl_img_draw_circle(self.raw, cx as i32, cy as i32, radius as i32, c_col(&color))
+        krl_img_draw_circle(self.raw, cx, cy, radius, c_col(&color))
     }
 
     /// Copies the image pixels out as tightly packed RGBA8 bytes.
     pub fn to_rgba(&self) -> [u8] fails str {
         let mut len: usize = 0
-        let ptr = krl_img_to_rgba(self.raw, &mut len) else {
-            fail str("failed to read image RGBA pixels")
+        let mut is_new = false
+        let pixels = krl_img_rgba(self.raw, &mut len, &mut is_new) else {
+            fail f"can't read the pixels: {reason()}"
         }
-        let bytes = c.read_bytes(ptr, len)
-        krl_free_bytes(ptr)
+        let bytes = c.read_bytes(pixels, len)
+        if is_new { krl_free_rgba(pixels) }
         return bytes
     }
 
     /// Uploads this CPU image to a GPU `Texture` (requires an active `Window`).
     pub fn to_texture(&self) -> Texture fails str {
         let raw = krl_tex_from_image(self.raw) else {
-            fail str("failed to upload texture to GPU")
+            fail f"can't make a texture of the image: {reason()}"
         }
         return Texture(raw: raw)
     }
 }
 
-/// GPU-resident 2D texture owned by raylib. Automatically unloaded when dropped.
+/// A picture on the graphics card, with up to 16384 pixels on each side. It is freed by itself, also in the middle of
+/// a frame: what was drawn with it stays.
 pub struct Texture {
     raw: *mut krl_texture
 
@@ -679,9 +683,9 @@ pub struct Texture {
 
     /// Loads an image file directly into GPU texture memory (requires an active `Window`).
     pub fn load(path: &str) -> Texture fails str {
-        let cp = c.text(path) else { fail str("path contains NUL byte") }
+        let cp = c.text(path) else { fail str("the path has a NUL byte in it") }
         let raw = krl_tex_load(&cp) else {
-            fail f"failed to load texture '{path}'"
+            fail f"can't load the texture '{path}': {reason()}"
         }
         return Texture(raw: raw)
     }
@@ -703,8 +707,8 @@ pub struct RenderTexture {
 
     /// Allocates an offscreen GPU render target of size `width x height`.
     pub fn new(width: int, height: int) -> RenderTexture fails str {
-        let raw = krl_rt_load(width as i32, height as i32) else {
-            fail str("failed to create render texture (requires active Window)")
+        let raw = krl_rt_load(width, height) else {
+            fail f"can't make the render texture: {reason()}"
         }
         return RenderTexture(raw: raw)
     }
@@ -718,7 +722,7 @@ pub struct RenderTexture {
     /// Downloads the rendered GPU pixels back into a CPU `RlImage`.
     pub fn read_image(&self) -> RlImage fails str {
         let raw = krl_rt_read_image(self.raw) else {
-            fail str("failed to read pixels from render texture")
+            fail f"can't read the render texture: {reason()}"
         }
         return RlImage(raw: raw)
     }
@@ -735,45 +739,45 @@ pub struct Model {
     /// Procedurally generates a box `Model`.
     pub fn cube(width: f32, height: f32, length: f32) -> Model fails str {
         let raw = krl_model_cube(width, height, length) else {
-            fail str("failed to generate cube model")
+            fail f"can't make the model: {reason()}"
         }
         return Model(raw: raw)
     }
 
     /// Procedurally generates a sphere `Model`.
     pub fn sphere(radius: f32, rings: int, slices: int) -> Model fails str {
-        let raw = krl_model_sphere(radius, rings as i32, slices as i32) else {
-            fail str("failed to generate sphere model")
+        let raw = krl_model_sphere(radius, rings, slices) else {
+            fail f"can't make the model: {reason()}"
         }
         return Model(raw: raw)
     }
 
     /// Procedurally generates a cylinder `Model`.
     pub fn cylinder(radius: f32, height: f32, slices: int) -> Model fails str {
-        let raw = krl_model_cylinder(radius, height, slices as i32) else {
-            fail str("failed to generate cylinder model")
+        let raw = krl_model_cylinder(radius, height, slices) else {
+            fail f"can't make the model: {reason()}"
         }
         return Model(raw: raw)
     }
 
     /// Procedurally generates a subdivided flat plane `Model`.
     pub fn plane(width: f32, length: f32) -> Model fails str {
-        let raw = krl_model_plane(width, length) else { fail str("failed to generate plane model") }
+        let raw = krl_model_plane(width, length) else { fail f"can't make the model: {reason()}" }
         return Model(raw: raw)
     }
 
     /// Procedurally generates a torus `Model`.
     pub fn torus(radius: f32, size: f32, rad_seg: int, sides: int) -> Model fails str {
-        let raw = krl_model_torus(radius, size, rad_seg as i32, sides as i32) else {
-            fail str("failed to generate torus model")
+        let raw = krl_model_torus(radius, size, rad_seg, sides) else {
+            fail f"can't make the model: {reason()}"
         }
         return Model(raw: raw)
     }
 
     /// Loads a 3D model from disk (`.obj`, `.gltf`, `.glb`, `.iqm`, `.vox`).
     pub fn load(path: &str) -> Model fails str {
-        let cp = c.text(path) else { fail str("path contains NUL byte") }
-        let raw = krl_model_load(&cp) else { fail f"failed to load 3D model '{path}'" }
+        let cp = c.text(path) else { fail str("the path has a NUL byte in it") }
+        let raw = krl_model_load(&cp) else { fail f"can't load the model '{path}': {reason()}" }
         return Model(raw: raw)
     }
 
@@ -796,30 +800,30 @@ pub struct Shader {
         krl_shader_unload(self.raw)
     }
 
-    /// Compiles a shader from GLSL vertex and fragment source strings (pass `""` to use raylib's default).
+    /// Compiles a shader from GLSL vertex and fragment source strings. One of them can be `""`, for raylib's own.
+    /// If it doesn't compile, the error has the message of the graphics driver.
     pub fn from_memory(vs_code: &str, fs_code: &str) -> Shader fails str {
-        let cv = c.text(vs_code) else { fail str("vs_code contains NUL byte") }
-        let cf = c.text(fs_code) else { fail str("fs_code contains NUL byte") }
+        let cv = c.text(vs_code) else { fail str("the vertex shader has a NUL byte in it") }
+        let cf = c.text(fs_code) else { fail str("the fragment shader has a NUL byte in it") }
         let raw = krl_shader_from_memory(&cv, &cf) else {
-            fail str("failed to compile GLSL shader")
+            fail f"can't use the shader: {reason()}"
         }
         return Shader(raw: raw)
     }
 
-    /// Loads and compiles a shader from file paths (pass `""` for default vertex or fragment shader).
+    /// The same with two files. One of the paths can be `""`.
     pub fn load(vs_path: &str, fs_path: &str) -> Shader fails str {
-        let cv = c.text(vs_path) else { fail str("vs_path contains NUL byte") }
-        let cf = c.text(fs_path) else { fail str("fs_path contains NUL byte") }
-        let raw = krl_shader_load(&cv, &cf) else {
-            fail str("failed to load GLSL shader")
-        }
-        return Shader(raw: raw)
+        // raylib quietly takes its own shader for a file that isn't there, so the files are read here.
+        let vs_code = try shader_text(vs_path)
+        let fs_code = try shader_text(fs_path)
+        return try Shader.from_memory(&vs_code, &fs_code)
     }
 
-    /// Returns `true` if the shader compiled and linked successfully.
+    /// Returns `false` once the window is closed. A shader that doesn't compile is an error and never gets here.
     pub fn is_valid(&self) -> bool { return krl_shader_is_valid(self.raw) }
 
-    /// Looks up a shader uniform location by name (returns `-1` if not found).
+    /// Where the uniform with this name is, for `set_float` and the others. It is `-1` if there is none or if the
+    /// shader doesn't use it. Setting a value at `-1` does nothing.
     pub fn uniform_loc(&self, name: &str) -> int {
         let cn = c.text(name) else { return -1 }
         return krl_shader_loc(self.raw, &cn) as int
@@ -827,22 +831,22 @@ pub struct Shader {
 
     /// Sets a `float` shader uniform.
     pub fn set_float(&mut self, loc: int, val: f32) {
-        krl_shader_set_float(self.raw, loc as i32, val)
+        krl_shader_set_float(self.raw, loc, val)
     }
 
     /// Sets an `int` shader uniform.
     pub fn set_int(&mut self, loc: int, val: int) {
-        krl_shader_set_int(self.raw, loc as i32, val as i32)
+        krl_shader_set_int(self.raw, loc, val)
     }
 
     /// Sets a `vec2` shader uniform.
     pub fn set_vec2(&mut self, loc: int, val: Vec2) {
-        krl_shader_set_vec2(self.raw, loc as i32, c_v2(&val))
+        krl_shader_set_vec2(self.raw, loc, c_v2(&val))
     }
 
     /// Sets a `vec3` shader uniform.
     pub fn set_vec3(&mut self, loc: int, val: Vec3) {
-        krl_shader_set_vec3(self.raw, loc as i32, c_v3(&val))
+        krl_shader_set_vec3(self.raw, loc, c_v3(&val))
     }
 }
 
@@ -851,10 +855,10 @@ pub fn version() -> str {
     return c.read_text(krl_version()) else str("")
 }
 
-/// Silences (`true`) or restores (`false`) raylib diagnostic console logs.
+/// raylib's warnings go to the error output of the program. With `true` they don't. The errors of this package have
+/// the reason in them either way.
 pub fn set_quiet(quiet: bool) {
-    // LOG_NONE = 7, LOG_WARNING = 4
-    krl_set_log_level(quiet ? 7i32 : 4i32)
+    krl_set_quiet(quiet)
 }
 
 /// Opens a resizable, 4x-MSAA raylib window targeting 60 FPS.
@@ -864,36 +868,32 @@ pub fn window(width: int, height: int, title: &str) -> Window fails str {
 
 /// Opens a raylib window with explicit `FLAG_*` configuration flags (use `FLAG_WINDOW_HIDDEN` for offscreen GPU tests).
 pub fn window_with(width: int, height: int, title: &str, flags: u32) -> Window fails str {
-    krl_set_config_flags(flags)
-    let ct = c.text(title) else { fail str("window title contains NUL byte") }
-    krl_init_window(width as i32, height as i32, &ct)
-    if !krl_is_window_ready() {
-        fail str("failed to initialize raylib window")
+    let ct = c.text(title) else { fail str("the title has a NUL byte in it") }
+    let raw = krl_open_window(width, height, &ct, flags) else {
+        fail f"can't open the window: {reason()}"
     }
-    krl_set_target_fps(60i32)
-    return Window(open: true)
+    return Window(raw: raw)
 }
 
 /// Measures text width in pixels for raylib's default font.
 pub fn measure_text(text: &str, font_size: int) -> int {
-    let ct = c.text(text) else { return 0 }
-    return krl_measure_text(&ct, font_size as i32) as int
+    return krl_measure_text(&c_shown(text), font_size) as int
 }
 
 /// Returns `true` while keyboard key `key` is held down.
-pub fn is_key_down(key: int) -> bool { return krl_is_key_down(key as i32) }
+pub fn is_key_down(key: int) -> bool { return krl_is_key_down(key) }
 
 /// Returns `true` on the frame keyboard key `key` was pressed.
-pub fn is_key_pressed(key: int) -> bool { return krl_is_key_pressed(key as i32) }
+pub fn is_key_pressed(key: int) -> bool { return krl_is_key_pressed(key) }
 
 /// Returns `true` on the frame keyboard key `key` was released.
-pub fn is_key_released(key: int) -> bool { return krl_is_key_released(key as i32) }
+pub fn is_key_released(key: int) -> bool { return krl_is_key_released(key) }
 
 /// Returns `true` while mouse button `btn` is held down.
-pub fn is_mouse_down(btn: int) -> bool { return krl_is_mouse_down(btn as i32) }
+pub fn is_mouse_down(btn: int) -> bool { return krl_is_mouse_down(btn) }
 
 /// Returns `true` on the frame mouse button `btn` was clicked.
-pub fn is_mouse_pressed(btn: int) -> bool { return krl_is_mouse_pressed(btn as i32) }
+pub fn is_mouse_pressed(btn: int) -> bool { return krl_is_mouse_pressed(btn) }
 
 /// Current mouse cursor position in window coordinates.
 pub fn mouse_position() -> Vec2 { return from_cv2(krl_mouse_position()) }
@@ -906,7 +906,7 @@ pub fn mouse_wheel() -> f32 { return krl_mouse_wheel() }
 
 /// Returns `true` if gamepad index `gamepad` is connected.
 pub fn is_gamepad_available(gamepad: int) -> bool {
-    return krl_is_gamepad_available(gamepad as i32)
+    return krl_is_gamepad_available(gamepad)
 }
 
 /// Tests 2D overlap between rectangles `a` and `b`.

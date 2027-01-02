@@ -1,6 +1,7 @@
 import "raylib"
 import {
     BoundingBox,
+    Camera2D,
     Camera3D,
     Color,
     FLAG_WINDOW_HIDDEN,
@@ -9,173 +10,457 @@ import {
     RenderTexture,
     RlImage,
     Shader,
+    Texture,
     Vec2,
     Vec3,
+    Window,
 } from "raylib"
 import "std/fs"
 import "std/path"
 
-test "raylib version, 2D/3D vector math, and 2D/3D collision + raycasting" {
-    assert(raylib.version().starts_with("6."))
+fn v2(x: f32, y: f32) -> Vec2 { return Vec2.new(x, y) }
 
-    let a = Vec3.new(1.0f32, 0.0f32, 0.0f32)
-    let b = Vec3.new(0.0f32, 1.0f32, 0.0f32)
+fn v3(x: f32, y: f32, z: f32) -> Vec3 { return Vec3.new(x, y, z) }
+
+test "vectors, collisions and rays" {
+    assert(raylib.version().len() > 0)
+    let a = v3(1.0f32, 0.0f32, 0.0f32)
+    let b = v3(0.0f32, 1.0f32, 0.0f32)
     assert(a.dot(&b) == 0.0f32)
-    let c = a.cross(&b)
-    assert(c.z == 1.0f32)
+    assert(a.cross(&b).z == 1.0f32)
 
-    assert(raylib.check_recs(
-        Rect.new(0.0f32, 0.0f32, 10.0f32, 10.0f32),
-        Rect.new(5.0f32, 5.0f32, 10.0f32, 10.0f32),
-    ))
-    assert(
-        !raylib.check_recs(
-            Rect.new(0.0f32, 0.0f32, 5.0f32, 5.0f32),
-            Rect.new(20.0f32, 20.0f32, 5.0f32, 5.0f32),
-        ),
-    )
-    assert(raylib.check_circles(Vec2.new(0.0f32, 0.0f32), 5.0f32, Vec2.new(8.0f32, 0.0f32), 4.0f32))
-    assert(raylib.check_point_rec(
-        Vec2.new(3.0f32, 4.0f32),
-        Rect.new(0.0f32, 0.0f32, 10.0f32, 10.0f32),
-    ))
+    let square = Rect.new(0.0f32, 0.0f32, 10.0f32, 10.0f32)
+    assert(raylib.check_recs(square.copy(), Rect.new(5.0f32, 5.0f32, 10.0f32, 10.0f32)))
+    assert(!raylib.check_recs(square.copy(), Rect.new(20.0f32, 20.0f32, 5.0f32, 5.0f32)))
+    assert(raylib.check_circles(v2(0.0f32, 0.0f32), 5.0f32, v2(8.0f32, 0.0f32), 4.0f32))
+    assert(raylib.check_point_rec(v2(3.0f32, 4.0f32), square))
 
-    let box1 = BoundingBox.new(
-        Vec3.new(-1.0f32, -1.0f32, -1.0f32),
-        Vec3.new(1.0f32, 1.0f32, 1.0f32),
-    )
-    let box2 = BoundingBox.new(Vec3.new(0.5f32, 0.5f32, 0.5f32), Vec3.new(2.0f32, 2.0f32, 2.0f32))
+    let box1 = BoundingBox.new(v3(-1.0f32, -1.0f32, -1.0f32), Vec3.one())
+    let box2 = BoundingBox.new(v3(0.5f32, 0.5f32, 0.5f32), v3(2.0f32, 2.0f32, 2.0f32))
     assert(raylib.check_boxes(box1.copy(), box2))
-    assert(raylib.check_spheres(Vec3.zero(), 1.0f32, Vec3.new(1.5f32, 0.0f32, 0.0f32), 1.0f32))
-    assert(raylib.check_box_sphere(box1.copy(), Vec3.new(1.5f32, 0.0f32, 0.0f32), 0.75f32))
+    assert(raylib.check_spheres(Vec3.zero(), 1.0f32, v3(1.5f32, 0.0f32, 0.0f32), 1.0f32))
+    assert(raylib.check_box_sphere(box1.copy(), v3(1.5f32, 0.0f32, 0.0f32), 0.75f32))
 
-    // Raycast directly toward sphere at origin from (0, 0, 5)
-    let hit = raylib.ray_collision_sphere(
-        Vec3.new(0.0f32, 0.0f32, 5.0f32),
-        Vec3.new(0.0f32, 0.0f32, -1.0f32),
-        Vec3.zero(),
-        1.0f32,
-    )
-    assert(hit.hit && hit.distance > 3.9f32 && hit.distance < 4.1f32)
-
-    let box_hit = raylib.ray_collision_box(
-        Vec3.new(0.0f32, 0.0f32, 5.0f32),
-        Vec3.new(0.0f32, 0.0f32, -1.0f32),
-        box1,
-    )
-    assert(box_hit.hit && box_hit.distance > 3.9f32 && box_hit.distance < 4.1f32)
+    let from = v3(0.0f32, 0.0f32, 5.0f32)
+    let ahead = v3(0.0f32, 0.0f32, -1.0f32)
+    let hit = raylib.ray_collision_sphere(from.copy(), ahead.copy(), Vec3.zero(), 1.0f32)
+    assert(hit.hit && (hit.distance - 4.0f32).abs() < 0.1f32)
+    let on_box = raylib.ray_collision_box(from, ahead, box1)
+    assert(on_box.hit && (on_box.distance - 4.0f32).abs() < 0.1f32)
 }
 
-test "CPU RlImage generation, drawing, resize, crop, export PNG, and reload" {
-    raylib.set_quiet(true)
-    let dir = fs.make_temp_dir() else err {
-        assert(false, f"temp dir failed: {err}")
-        return
-    }
-    let out_png = path.join(&dir, "rl_test.png")
+/// The color of one pixel, as `r, g, b, a`.
+fn pixel(img: &RlImage, x: int, y: int) -> [u8] fails str {
+    let rgba = try img.to_rgba()
+    let at = ((y * img.width() + x) * 4) as usize
+    return rgba[at..at + 4].copy()
+}
 
-    let mut img = RlImage.solid(64, 48, raylib.dark_teal()) else err {
-        fs.remove_all(&dir) else _ {}
-        assert(false, f"solid failed: {err}")
-        return
-    }
+fn is_color(img: &RlImage, x: int, y: int, want: &[u8]) -> bool {
+    let got = pixel(img, x, y) else _ { return false }
+    return &got == want
+}
+
+fn use_images(dir: &str) fails str {
+    let file = path.join(dir, "it's here.png")
+    let mut img = try RlImage.solid(64, 48, raylib.dark_teal())
     img.draw_rect(10, 10, 20, 20, raylib.coral())
     img.draw_circle(48, 24, 10, raylib.gold())
-    img.resize(32, 24)
+    try img.export(&file)
+    let loaded = try RlImage.load(&file)
+    assert(loaded.width() == 64 && loaded.height() == 48)
+    assert(try img.to_rgba() == try loaded.to_rgba())
+    assert(try pixel(&loaded, 15, 15) == [255u8, 91u8, 58u8, 255u8])
+    assert(try pixel(&loaded, 48, 24) == [255u8, 210u8, 63u8, 255u8])
+
+    try img.resize(32, 24)
     assert(img.width() == 32 && img.height() == 24)
-
-    img.export(&out_png) else err {
-        fs.remove_all(&dir) else _ {}
-        assert(false, f"export failed: {err}")
-        return
-    }
-    let loaded = RlImage.load(&out_png) else err {
-        fs.remove_all(&dir) else _ {}
-        assert(false, f"load failed: {err}")
-        return
-    }
-    assert(loaded.width() == 32 && loaded.height() == 24)
-    let rgba = loaded.to_rgba() else err {
-        fs.remove_all(&dir) else _ {}
-        assert(false, f"to_rgba failed: {err}")
-        return
-    }
-    assert(rgba.len() == 32 * 24 * 4)
-
-    fs.remove_all(&dir) else _ {}
+    assert((try img.to_rgba()).len() == 32 * 24 * 4)
 }
 
-test "real GPU hidden window: 3D cube/sphere/model rendering into RenderTexture, custom GLSL shader, and pixel readback" {
+test "an image: draw, save, load and resize" {
+    let dir = fs.make_temp_dir() else err {
+        assert(false, err)
+        return
+    }
+    let mut said = str("")
+    use_images(&dir) else err { said = err }
+    fs.remove_all(&dir) else _ {}
+    assert(said.is_empty(), said)
+}
+
+fn cut_and_turn() fails str {
+    // 4 x 3 pixels. The one at (1, 2) is red, all others are black.
+    let mut img = try RlImage.solid(4, 3, raylib.black())
+    img.draw_rect(1, 2, 1, 1, raylib.red())
+    let red = [230u8, 41u8, 55u8, 255u8]
+    img.flip_v()
+    assert(try pixel(&img, 1, 0) == red)
+    img.flip_h()
+    assert(try pixel(&img, 2, 0) == red)
+    img.flip_v()
+    assert(try pixel(&img, 2, 2) == red)
+    // A part that is larger than the image stops at its edge.
+    try img.crop(Rect.new(1.0f32, 1.0f32, 100.0f32, 100.0f32))
+    assert(img.width() == 3 && img.height() == 2)
+    assert(try pixel(&img, 1, 1) == red && try pixel(&img, 0, 0) == [0u8, 0u8, 0u8, 255u8])
+    try img.crop(Rect.new(-5.0f32, 1.0f32, 7.0f32, 1.0f32))
+    assert(img.width() == 2 && img.height() == 1)
+    assert(try pixel(&img, 1, 0) == red)
+}
+
+test "an image: turn it round and cut a part out" {
+    cut_and_turn() else err { assert(false, err) }
+}
+
+fn expect(said: &str, wanted: &str) {
+    assert(said.contains(wanted), f"wanted '{wanted}', got: {said}")
+}
+
+fn said_by_image(width: int, height: int) -> str {
+    let img = RlImage.solid(width, height, raylib.black()) else err { return err }
+    return f"made {img.width()} x {img.height()}"
+}
+
+fn said_by_crop(x: f32, y: f32, width: f32, height: f32) -> str {
+    let mut img = RlImage.solid(8, 8, raylib.black()) else err { return err }
+    img.crop(Rect.new(x, y, width, height)) else err {
+        assert(img.width() == 8 && img.height() == 8)
+        return err
+    }
+    return f"{img.width()} x {img.height()}"
+}
+
+test "an image: sizes and places that make no sense" {
+    for size in [0, -1, 65537, 4294967297, int.max, int.min] {
+        expect(&said_by_image(size, 4), "1 to 65536 pixels")
+        expect(&said_by_image(4, size), "1 to 65536 pixels")
+    }
+    expect(&said_by_image(65536, 65536), "268 million")
+    let mut img = RlImage.solid(4, 4, raylib.black()) else err {
+        assert(false, err)
+        return
+    }
+    for size in [0, -3, int.max] {
+        let mut said = str("")
+        img.resize(size, 4) else err { said = err }
+        expect(&said, "1 to 65536 pixels")
+    }
+    if let _ = RlImage.checked(4, 4, 0, 1, raylib.red(), raylib.blue()) {
+        assert(false, "checks of 0 pixels")
+    } else err {
+        expect(&err, "at least 1 pixel")
+    }
+
+    let nothing = "nothing of that part"
+    expect(&said_by_crop(8.0f32, 0.0f32, 1.0f32, 1.0f32), nothing)
+    expect(&said_by_crop(0.0f32, 0.0f32, 0.0f32, 4.0f32), nothing)
+    expect(&said_by_crop(3.0f32, 3.0f32, -2.0f32, 1.0f32), nothing)
+    expect(&said_by_crop(f32.nan, 0.0f32, 1.0f32, 1.0f32), nothing)
+    expect(&said_by_crop(0.0f32, 0.0f32, f32.nan, 1.0f32), nothing)
+    expect(&said_by_crop(-4.0f32, 0.0f32, f32.inf, f32.inf), "8 x 8")
+
+    // What lies outside is left out, and nothing is written past the end.
+    for far in [int.min, -1000000, -5, 4, 1000000, int.max] {
+        img.draw_rect(far, far, 2, 2, raylib.red())
+        img.draw_rect(far, 0, 0, 4, raylib.red())
+        img.draw_circle(far, far, 1, raylib.red())
+        img.draw_circle(0, 0, far > 4 ? far : -1, raylib.black())
+    }
+    assert(is_color(&img, 0, 0, &[0u8, 0u8, 0u8, 255u8]))
+    img.draw_rect(int.min, -2, int.max, 3, raylib.red())
+    assert(is_color(&img, 0, 0, &[0u8, 0u8, 0u8, 255u8]))
+    img.draw_rect(-3, -2, int.max, int.max, raylib.red())
+    assert(is_color(&img, 3, 3, &[230u8, 41u8, 55u8, 255u8]))
+}
+
+test "a file that isn't there or is no image says why" {
     raylib.set_quiet(true)
-    let mut win = raylib.window_with(128, 128, "Test Offscreen", FLAG_WINDOW_HIDDEN) else err {
-        assert(false, f"window_with failed: {err}")
+    if let _ = RlImage.load("/no/such/file.png") {
+        assert(false, "it loaded")
+    } else err {
+        expect(&err, "/no/such/file.png")
+        expect(&err, "Failed to open")
+    }
+    if let _ = RlImage.load("a\0b.png") {
+        assert(false, "it loaded")
+    } else err {
+        expect(&err, "NUL")
+    }
+    let dir = fs.make_temp_dir() else err {
+        assert(false, err)
         return
     }
-    assert(win.width() == 128 && win.height() == 128)
+    let broken = path.join(&dir, "broken.png")
+    fs.write_file(&broken, "this is no picture") else err { assert(false, err) }
+    let said = said_by_load(&broken)
+    let unknown = said_by_export(&path.join(&dir, "picture.xyz"))
+    let nowhere = said_by_export(&path.join(&dir, "no/such/folder/picture.png"))
+    fs.remove_all(&dir) else _ {}
+    expect(&said, "broken.png")
+    expect(&said, "Failed to load")
+    expect(&unknown, "not supported")
+    expect(&nowhere, "Failed to")
+}
 
-    let mut rt = RenderTexture.new(128, 128) else err {
-        assert(false, f"RenderTexture.new failed: {err}")
-        return
-    }
-    let cube = Model.cube(2.0f32, 2.0f32, 2.0f32) else err {
-        assert(false, f"Model.cube failed: {err}")
-        return
-    }
-    assert(cube.mesh_count() == 1)
-    let bbox = cube.bounding_box()
-    assert(bbox.max.x > 0.9f32 && bbox.min.x < -0.9f32)
+fn said_by_load(path: &str) -> str {
+    let img = RlImage.load(path) else err { return err }
+    return f"loaded {img.width()}"
+}
 
-    let sphere = Model.sphere(0.6f32, 16, 16) else err {
-        assert(false, f"Model.sphere failed: {err}")
-        return
-    }
-    assert(sphere.mesh_count() == 1)
+fn said_by_export(path: &str) -> str {
+    let img = RlImage.solid(2, 2, raylib.red()) else err { return err }
+    img.export(path) else err { return err }
+    return str("saved")
+}
 
-    let cam = Camera3D.perspective(Vec3.new(0.0f32, 0.0f32, 4.0f32), Vec3.zero(), 45.0f32)
+fn what_needs_a_window() -> [str] {
+    let mut said: [str] = []
+    if let _ = RenderTexture.new(8, 8) {} else err { said.push(err) }
+    if let _ = Model.cube(1.0f32, 1.0f32, 1.0f32) {} else err { said.push(err) }
+    if let _ = Model.sphere(1.0f32, 8, 8) {} else err { said.push(err) }
+    if let _ = Model.load("/no/such/file.obj") {} else err { said.push(err) }
+    if let _ = Texture.load("/no/such/file.png") {} else err { said.push(err) }
+    if let _ = Shader.from_memory("", "void main() {}") {} else err { said.push(err) }
+    if let img = RlImage.solid(2, 2, raylib.red()) {
+        if let _ = img.to_texture() {} else err { said.push(err) }
+    } else _ {}
+    return said
+}
 
-    // Render centered coral cube on dark teal background into GPU RenderTexture
-    win.draw_to_texture(&mut rt, |g| {
+test "without a window, everything that needs one says so" {
+    raylib.set_quiet(true)
+    let said = what_needs_a_window()
+    assert(said.len() == 7, f"{said.len()} of 7 failed")
+    for line in said { expect(line, "open it first") }
+    assert(raylib.measure_text("hello", 20) == 0)
+    assert(!raylib.is_key_down(raylib.KEY_SPACE) && !raylib.is_mouse_down(-1))
+    assert(!raylib.is_mouse_pressed(int.max) && !raylib.is_gamepad_available(-1))
+    assert(raylib.mouse_position().x == 0.0f32 && raylib.mouse_wheel() == 0.0f32)
+}
+
+fn open() -> Window fails str {
+    raylib.set_quiet(true)
+    return try raylib.window_with(128, 96, "Hidden", FLAG_WINDOW_HIDDEN)
+}
+
+fn same(got: &[u8], want: &[u8]) -> bool {
+    for i, byte in got { if (byte as int - want[i] as int).abs() > 2 { return false } }
+    return got.len() == want.len()
+}
+
+fn draw_flat() fails str {
+    let mut win = try open()
+    let mut target = try RenderTexture.new(128, 96)
+    win.draw_to_texture(&mut target, |g| {
         g.clear(Color.rgb(10u8, 20u8, 30u8))
-        g.mode_3d(&cam, |g3| {
-            g3.model(&cube, Vec3.zero(), 1.0f32, Color.rgb(255u8, 91u8, 58u8))
+        g.rect(0.0f32, 0.0f32, 20.0f32, 10.0f32, raylib.red())
+        // This camera moves everything by (50, 40). The one inside moves by (100, 80) instead.
+        let outside = Camera2D.new(v2(50.0f32, 40.0f32), v2(0.0f32, 0.0f32))
+        g.mode_2d(&outside, |g| {
+            let inside = Camera2D.new(v2(100.0f32, 80.0f32), v2(0.0f32, 0.0f32))
+            g.mode_2d(&inside, |g| { g.rect(0.0f32, 0.0f32, 10.0f32, 10.0f32, raylib.green()) })
+            g.rect(0.0f32, 0.0f32, 10.0f32, 10.0f32, raylib.blue())
+        })
+        g.rect(0.0f32, 80.0f32, 10.0f32, 10.0f32, raylib.gold())
+    })
+    let shot = try target.read_image()
+    assert(shot.width() == 128 && shot.height() == 96)
+    assert(same(&try pixel(&shot, 5, 5), &[230u8, 41u8, 55u8, 255u8]), "the first square")
+    assert(same(&try pixel(&shot, 105, 85), &[0u8, 228u8, 48u8, 255u8]), "the camera inside")
+    assert(same(&try pixel(&shot, 55, 45), &[0u8, 121u8, 241u8, 255u8]), "the camera outside")
+    assert(same(&try pixel(&shot, 5, 85), &[255u8, 210u8, 63u8, 255u8]), "after both cameras")
+    assert(same(&try pixel(&shot, 120, 5), &[10u8, 20u8, 30u8, 255u8]), "the background")
+
+    // A texture that is gone before the frame ends is still drawn. What was drawn into a texture stands upright.
+    let mut second = try RenderTexture.new(128, 96)
+    win.draw_to_texture(&mut second, |g| {
+        g.clear(raylib.black())
+        if let img = RlImage.solid(16, 16, raylib.gold()) {
+            if let short = img.to_texture() { g.texture(&short, 100, 0, raylib.white()) } else _ {}
+        } else _ {}
+        g.render_texture(&target, 0, 0, raylib.white())
+    })
+    let again = try second.read_image()
+    assert(same(&try pixel(&again, 5, 5), &[230u8, 41u8, 55u8, 255u8]), "upright")
+    assert(same(&try pixel(&again, 5, 85), &[255u8, 210u8, 63u8, 255u8]), "upright, below")
+    // The render texture is drawn over the short one.
+    assert(same(&try pixel(&again, 105, 5), &[10u8, 20u8, 30u8, 255u8]), "the order")
+}
+
+test "drawing in two dimensions, with a camera in a camera" {
+    draw_flat() else err { assert(false, err) }
+}
+
+fn short_texture() fails str {
+    let mut win = try open()
+    let mut target = try RenderTexture.new(64, 64)
+    win.draw_to_texture(&mut target, |g| {
+        g.clear(raylib.black())
+        if let img = RlImage.solid(16, 16, raylib.gold()) {
+            if let short = img.to_texture() { g.texture(&short, 8, 8, raylib.white()) } else _ {}
+        } else _ {}
+    })
+    let shot = try target.read_image()
+    assert(same(&try pixel(&shot, 12, 12), &[255u8, 210u8, 63u8, 255u8]), "the texture is missing")
+}
+
+test "a texture that is closed before the end of the frame is still drawn" {
+    short_texture() else err { assert(false, err) }
+}
+
+fn draw_deep() fails str {
+    let mut win = try open()
+    let mut target = try RenderTexture.new(128, 96)
+    let cube = try Model.cube(2.0f32, 2.0f32, 2.0f32)
+    assert(cube.mesh_count() == 1)
+    let around = cube.bounding_box()
+    assert(around.max.x == 1.0f32 && around.min.x == -1.0f32)
+    let cam = Camera3D.perspective(v3(0.0f32, 0.0f32, 4.0f32), Vec3.zero(), 45.0f32)
+    win.draw_to_texture(&mut target, |g| {
+        g.clear(Color.rgb(10u8, 20u8, 30u8))
+        g.mode_2d(&Camera2D.new(v2(100.0f32, 0.0f32), v2(0.0f32, 0.0f32)), |g| {
+            g.mode_3d(&cam, |g3| { g3.model(&cube, Vec3.zero(), 1.0f32, raylib.coral()) })
+            g.rect(0.0f32, 0.0f32, 10.0f32, 10.0f32, raylib.blue())
         })
     })
-
-    let shot = rt.read_image() else err {
-        assert(false, f"read_image failed: {err}")
-        return
-    }
-    let rgba = shot.to_rgba() else err {
-        assert(false, f"to_rgba failed: {err}")
-        return
-    }
-    assert(rgba.len() == 128 * 128 * 4)
-
-    // Top-left corner (2, 2) should be background dark teal (10, 20, 30)
-    let corner = (2 * 128 + 2) * 4
-    assert(rgba[corner] == 10u8 && rgba[corner + 1] == 20u8 && rgba[corner + 2] == 30u8)
-
-    // Center pixel (64, 64) should be the rendered coral cube (255, 91, 58)
-    let center = (64 * 128 + 64) * 4
-    assert(rgba[center] > 240u8 && rgba[center + 1] > 80u8 && rgba[center + 1] < 105u8)
-
-    // Compile a custom GLSL 330 fragment shader and verify uniform lookup
-    let fs_glsl = """
-#version 330
-in vec2 fragTexCoord;
-in vec4 fragColor;
-uniform float brightness;
-out vec4 finalColor;
-void main() {
-    finalColor = vec4(fragColor.rgb * brightness, fragColor.a);
+    let shot = try target.read_image()
+    assert(same(&try pixel(&shot, 2, 2), &[10u8, 20u8, 30u8, 255u8]), "the background")
+    assert(same(&try pixel(&shot, 64, 48), &[255u8, 91u8, 58u8, 255u8]), "the cube")
+    assert(same(&try pixel(&shot, 105, 5), &[0u8, 121u8, 241u8, 255u8]), "the camera around it")
 }
-"""
-    let mut sh = Shader.from_memory("", fs_glsl) else err {
-        assert(false, f"Shader.from_memory failed: {err}")
+
+test "drawing in three dimensions" {
+    draw_deep() else err { assert(false, err) }
+}
+
+fn said_by_sphere(rings: int, slices: int) -> str {
+    let model = Model.sphere(1.0f32, rings, slices) else err { return err }
+    return f"{model.mesh_count()} mesh"
+}
+
+fn strange_numbers() fails str {
+    let mut win = try open()
+    for n in [0, 2, -1, 65536, int.max] { expect(&said_by_sphere(n, 8), "at least 3 rings") }
+    expect(&said_by_sphere(300, 300), "65535")
+    expect(&said_by_sphere(3, 3), "1 mesh")
+    for size in [0, -1, 16385, 4294967297] {
+        if let _ = RenderTexture.new(size, 8) {
+            assert(false, f"{size}")
+        } else err {
+            expect(&err, "1 to 16384")
+        }
+        let mut said = str("")
+        win.set_size(size, 8) else err { said = err }
+        expect(&said, "between 1 and 16384")
+    }
+    if let _ = raylib.window(64, 64, "a second one") {
+        assert(false, "two windows")
+    } else err {
+        expect(&err, "a window already")
+    }
+    if let _ = Model.load("/no/such/file.obj") {
+        assert(false, "it loaded")
+    } else err {
+        expect(&err, "file.obj")
+    }
+
+    let cam = Camera3D.perspective(v3(0.0f32, 0.0f32, 4.0f32), Vec3.zero(), 0.0f32)
+    let texture = try (try RlImage.solid(4, 4, raylib.red())).to_texture()
+    win.draw(|g| {
+        g.clear(raylib.black())
+        for n in [int.min, -1, 0, 1, int.max] {
+            g.text("text with a \0 in it", n, n, n.min(200), raylib.white())
+            g.texture(&texture, n, n, raylib.white())
+            g.fps(n, n)
+            g.poly(v2(10.0f32, 10.0f32), n, 5.0f32, 0.0f32, raylib.red())
+        }
+        for f in [f32.nan, f32.inf, -1.0f32, 0.0f32, 1.0e30f32] {
+            g.rect(f, f, f, f, raylib.red())
+            g.rect_lines(f, f, f, f, f, raylib.red())
+            g.rect_rounded(f, f, f, f, f, raylib.red())
+            g.circle(f, f, f, raylib.red())
+            g.circle_lines(f, f, f, raylib.red())
+            g.line(f, f, 0.0f32, 0.0f32, f, raylib.red())
+        }
+        g.mode_3d(&cam, |g3| {
+            for n in [int.min, -1, 0, 5, int.max] {
+                g3.grid(n, 1.0f32)
+                g3.sphere_wires(Vec3.zero(), 1.0f32, n.min(50), n, raylib.red())
+                g3.cylinder(Vec3.zero(), 1.0f32, 1.0f32, 1.0f32, n, raylib.red())
+                g3.cylinder_wires(Vec3.zero(), 1.0f32, 1.0f32, 1.0f32, n, raylib.red())
+            }
+        })
+    })
+    assert(raylib.measure_text("hello", 20) > 20)
+    assert(raylib.measure_text("hel\0lo", 20) > raylib.measure_text("hel", 20))
+    win.set_title("another \0 title")
+}
+
+test "numbers that make no sense end in an error or draw nothing" {
+    strange_numbers() else err { assert(false, err) }
+}
+
+fn outlive() fails str {
+    let mut image = try RlImage.solid(4, 4, raylib.gold())
+    let mut old: [Texture] = []
+    let mut models: [Model] = []
+    let mut targets: [RenderTexture] = []
+    for _ in 0..3 {
+        let mut win = try open()
+        old.push(try image.to_texture())
+        models.push(try Model.sphere(1.0f32, 8, 8))
+        targets.push(try RenderTexture.new(16, 16))
+        // Those of the windows before are gone. They draw nothing, and the new ones work.
+        let cam = Camera3D.perspective(v3(0.0f32, 0.0f32, 4.0f32), Vec3.zero(), 45.0f32)
+        win.draw(|g| {
+            for i, texture in old { g.texture(texture, 8 * i as int, 0, raylib.white()) }
+            for target in targets { g.render_texture(target, 0, 0, raylib.white()) }
+            g.mode_3d(&cam, |g3| {
+                for m in models { g3.model(m, Vec3.zero(), 1.0f32, raylib.white()) }
+            })
+        })
+        let last = targets.len() - 1
+        win.draw_to_texture(&mut targets[last], |g| { g.clear(raylib.red()) })
+        assert(same(&try pixel(&try targets[last].read_image(), 3, 3), &[230u8, 41u8, 55u8, 255u8]))
+        if last > 0 {
+            win.draw_to_texture(&mut targets[0], |g| { g.clear(raylib.red()) })
+            if let _ = targets[0].read_image() {
+                assert(false, "read it")
+            } else err {
+                expect(&err, "is closed")
+            }
+        }
+    }
+    // The size is still known, and closing them without a window is fine.
+    assert(old[0].width() == 4 && targets[0].height() == 16 && models[0].mesh_count() == 1)
+    assert(models[0].bounding_box().max.x == 0.0f32)
+    image.flip_v()
+}
+
+test "textures and models can outlive their window" {
+    outlive() else err { assert(false, err) }
+}
+
+fn take_screenshot(dir: &str) fails str {
+    let mut win = try open()
+    win.draw(|g| { g.clear(raylib.red()) })
+    let file = path.join(dir, "it's a screenshot.png")
+    try win.screenshot(&file)
+    let shot = try RlImage.load(&file)
+    assert(shot.width() > 0 && shot.height() > 0)
+    let mut said = str("")
+    win.screenshot(&path.join(dir, "no/such/folder/a.png")) else err { said = err }
+    expect(&said, "can't save the screenshot")
+}
+
+test "a screenshot is saved where it should be, or says why not" {
+    let dir = fs.make_temp_dir() else err {
+        assert(false, err)
         return
     }
-    assert(sh.is_valid())
-    let loc = sh.uniform_loc("brightness")
-    assert(loc >= 0)
-    sh.set_float(loc, 0.5f32)
+    let mut said = str("")
+    take_screenshot(&dir) else err { said = err }
+    fs.remove_all(&dir) else _ {}
+    assert(said.is_empty(), said)
 }
